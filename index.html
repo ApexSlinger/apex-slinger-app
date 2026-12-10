@@ -546,6 +546,25 @@
       <button class="btn-primary" onclick="signOut()" style="margin-top:8px;">Sign out</button>
     </div>
 
+    <div id="custCard" style="display:none;">
+      <div class="section-title">Customer list (admin)</div>
+      <div class="settings-card">
+        <p class="hint" style="margin-top:0;" id="custCount"></p>
+        <p class="hint">To refresh from QuickBooks: export your customer list (Excel or CSV), then choose the file here. Only customers not already in the app are added. Nothing is removed or changed.</p>
+        <input type="file" id="custFile" accept=".csv,.txt,.xlsx" onchange="custFileChosen(this)" style="width:100%;margin-bottom:8px;" />
+        <p class="hint">Or paste names here, one per line:</p>
+        <textarea id="custPaste" rows="4" style="width:100%;box-sizing:border-box;" oninput="custPasteChanged()"></textarea>
+        <p class="hint" id="custImpStatus"></p>
+        <div id="custImpList" class="hint" style="max-height:160px;overflow:auto;"></div>
+        <button class="btn-primary" id="custImpBtn" onclick="custImportGo()" style="display:none;margin-top:8px;">Add these customers</button>
+        <div style="margin-top:16px;border-top:1px solid #ddd;padding-top:10px;">
+          <p class="hint" style="margin-top:0;"><strong>New customers typed by drivers</strong> (not on the list yet, last 60 days). Create these in QuickBooks, then import the list again.</p>
+          <button class="btn-primary" onclick="loadNewCustomers()" id="newCustBtn">Show new customers</button>
+          <div id="newCustList" class="hint" style="margin-top:8px;"></div>
+        </div>
+      </div>
+    </div>
+
     <div id="exportCard" style="display:none;">
       <div class="section-title">Export memos (admin)</div>
       <div class="settings-card">
@@ -689,6 +708,7 @@
     document.getElementById('acctRole').textContent = isAdmin() ? '(admin)' : '';
     updateMemoBadge(); updateHistory(); setupExport();
     refreshRemote().then(function() { flushPending(); });
+    loadCustomers();
   }
 
   // ---- Memos: local copy + server sync ----
@@ -1595,7 +1615,11 @@
   }
 
   // ---- Customer list (names only) ----
-  var CUSTOMERS = ["0761778 BC Ltd", "0938211 BC Ltd", "1064356 BC Ltd", "1100700 BC Ltd.", "1130462 BC Ltd.", "11554427 BC Ltd.", "1168478 BC Ltd", "1205789 BC Ltd", "1281741 BC Ltd", "1299426 BC Ltd", "13035621 BC Ltd.", "1305263 BC Ltd", "1326075 BC Ltd", "1331822 BC Ltd", "1333479 BC Ltd.", "1364433 BC Ltd", "1369672 BC Ltd.", "1372617 BC Ltd", "1415986 BC Ltd", "1431844 BC Ltd.", "1434880 BC Ltd.", "1439021 BC Ltd.", "1444310 BC Ltd.", "1451107 BC Ltd", "1462083 BC Ltd", "1471719 BC Ltd", "1495925 BC Ltd", "1496278 BC Ltd.", "1515353 BC Ltd", "1522844 BC Ltd", "1541031 BC Ltd.", "1568091 BC Ltd.", "1604724 BC Ltd", "1608533 BC Ltd", "24/7 Brother Construction ltd.", "5 River Landscaping", "666 Construction Ltd.", "A 13 Homes & Developments Ltd", "A&B Development Corporation", "AAA Mini", "aabbcc", "Actual Landscaping Inc", "Adnan Cheema", "Advance City Landscaping Ltd", "Aimee Rai", "Ajay Patmat", "Ajma Excavating Ltd", "AK Landscaping Services Ltd", "Akal Demo", "Alpha West Homes", "Alpine", "Alrae Properties Inc", "Aman G Contracting Ltd", "Amandeep Singh", "Amant Construction Ltd", "Amarjit singh", "Amon Sidhu", "Amrik Singh Samra", "AMS Transportation Services Inc", "Anoop", "Apex Demolition & Excavating", "Apollo Excavating & Civil Works Ltd.", "Appelt Properties (9525 King George Upstream) LP c/o Urban One", "Applehill Excavating Ltd.", "Archway Construction", "Arminder Sidhu", "Avis Homes Ltd.", "B.Farid Homes Ltd", "Bachitter s Tiwana", "Bal Landscaping", "Beant", "Beluga Construction Corp.", "BH Millenium Homes", "Bhachu Masonry Ltd.", "Bill Triple Crown Homes", "Bima Properties Group Ltd.", "Bison Excavating", "Brickhouse Building Parker St Ltd", "BS Rebar", "Build Green Homes Ltd", "Buildraw Constructions Ltd", "Bupinder Bansal", "Byld Developments", "Canam Landscaping Ltd", "Canland Excavating Ltd.", "Chahals Homes Ltd.", "Cloverdale Top Soil", "Coastal Peaks Construction", "cobra", "Cobra Stone Slinger", "Croydon 28 Professional Centre LP", "Custom Homes", "Darshan Homes Inc", "Devancorp Development", "Diamond Eleven", "Drain Master", "Dryland Excavating Ltd", "Eagle Eye Excavating", "Eime Excavating", "El + El Investments Ltd", "Emkor Construction Ltd", "Empire Excavating Ltd.", "Empire Park Inc.", "Enviro Landscaping Ltd", "Euro Landscaping Ltd", "Father and Son Masonry", "G & N Trading", "G L Excavating Ltd", "Gilco", "Gillmore homes", "GL Landscaping", "GNA", "Goldlane Homes Ltd", "Gordon Heieis", "Goshawk Builders Ltd.", "GR 8 Development Ltd", "green landscaping", "Gurpinder Pandher", "Gursewak Toor", "GV Homes", "H & R Stone Slinger Ltd", "Harjinder S Sekhon", "Harjir", "Harjit Dehal", "HD Mini", "High End Development Ltd", "High Road Excavating Ltd.", "HPA Construction Ltd.", "HR Demolition Ltd", "HSJ", "Incircle Business", "Ipex Excavating Ltd", "J Brar", "Jack Cewe Construction Ltd.", "Jagpal Litt", "Jasdeep Aujla", "Jaspal Singh", "Jasvir Sangha", "Jasvir Singh", "Jaswinder Chandi", "JCIJ Development Ltd", "JDI Excavations Ltd", "Jimmy Gill", "Josan Rebar Services Ltd", "Jot", "Jrxl Developments Ltd", "Jun Landscaping and Construction", "Kam Girn", "Kamal", "Kanech Dwvelopment Ltd", "Kash Landscaping", "Kashmir Gill", "KCM Construction", "Kesri Enterprises Ltd", "KFA", "Kitty Lam", "Koosha Rezaei", "Koze Design And Build Inc.", "KPC Homes Ltd", "Kulbir Singh", "Lennox Homes", "Lycan Construction", "LZL Industrial development Ltd", "Main Rebar", "Mainland ( Kinda)", "Makori Excavating & Contracting", "Manav Developments Inc.", "Manmohan Singh Jawandha", "Mann Singh Dhadda", "Maple Excavating", "Maple Leaf Rebar Ltd", "Marathon Homes", "MBD Trucking", "Metro Landscape", "Metro MTL Freightways Ltd", "Metro Park Homes", "Michel Levesque", "Millennium Goring Limited Partnership", "Minhas Holdings", "Mohammed Haroon Hanif", "Mountain Valley Landscaping", "Mr. Greens Turf", "Muti Properties Inc.", "Nahal Rebar Ltd.", "Narinder", "Natt Star Homes Ltd.", "Navdeep Grewal", "Neil Smith Construction", "New Age Contracting Ltd", "New Classy Homes", "New Classy Homes Friend", "New Legend Builders Ltd", "New York Painting & Coating Ltd.", "Nihal Excavating & Landscaping Ltd", "NR Excavating", "Oberizon Homes", "One Earth BC Holdings Ltd", "Pacific 49", "Pacific Fort Construction Ltd", "Palwinder S Randhawa", "Panoramic Landscaping", "Parm Sandhu", "Parviz Payashid", "Pavepro Landscaping Ltd", "PBG Construction", "Ping Tang", "Planet Construction Ltd", "Platinum Excavating Ltd.", "Prabdeep Khaira", "Precision Constructions Ltd.", "Prem", "Pro-King Construction Ltd", "Raidex Construction", "Raidex Construction Ltd.", "Rajaman Holdings Ltd", "Ram Bansal", "Ramana Saranam", "Ranbir Johal", "Ranbir/Jasvir Singh Heer", "Ranvir Singh", "Raymon Landscaping", "RB Excavating 2018 Ltd", "Reliable Landscaping", "Rishi Dhir", "Rocky Dhaliwal", "Rory Premium Homes Construction Ltd.", "Royal Standard Homes Ltd", "Rush", "Rush Contractors Group", "S K B Holding Ltd", "Saeed Salehi Citchani", "Sage Brooke Properties", "Sall Contracting", "San Contracting Ltd", "Sandhar Contracting", "Sandhar Demolition Ltd", "Sastra Enterprises Ltd", "SB Seaside Demolition and Excavating Ltd", "Scott Seventy-7 Limited Partnership", "Sekhon Aggregates Ltd", "SFSP", "Sharpline Landscaping Inc.", "Sidhu Bro Excavating", "Silvercrest Custom Homes & Renovations", "SKS Developments 604-446- 9725", "Skylane Construction Ltd", "Skyrise Management Ltd.", "Spring Landscaping Ltd", "SSG Investments Inc", "Stead Fast Concrete Ltd", "Steelage Construction", "Steelcrest Construction Inc", "Sukhjiwan Brar", "Sukhman", "Sukhwinder", "Sunday Homes Ltd", "Sunny Coast Homes", "Super Fast Home Improvement", "Super West Flooring", "Surinder Camy's", "Swift Site Services Ltd.", "T.P.D. Construction Works Ltd", "Taj Excavating Ltd", "Takhar Excavating Ltd", "Taknam", "Tangrie", "Target Stone Slinger Services Ltd", "Tarwinder", "TheOne107", "Tiwana Rebar", "Top Rank Construction", "Triple A Custom Homes Ltd", "Trust Excavation", "Ultralux Homes Inc.", "Urban One Builders CM Inc", "Urban One Special Projects Inc. (PO#2504-4-0041)", "Vancoast Construction Ltd", "Vandy Developments Ltd", "Vivanta Homes Ltd", "VPA Contracting Ltd", "Vsframe Construction", "Way Maker Enterprises Ltd", "WCI Group", "West British Landscaping", "West Coast Integrity Cont.", "West Fraser Holdings Ltd.", "Westlane Developments Ltd.", "Yellow Leaf", "Youran Gardening Ltd.", "Zahid Ahmad"];
+  var CUSTOMERS_BUILTIN = ["0761778 BC Ltd", "0938211 BC Ltd", "1064356 BC Ltd", "1100700 BC Ltd.", "1130462 BC Ltd.", "11554427 BC Ltd.", "1168478 BC Ltd", "1205789 BC Ltd", "1281741 BC Ltd", "1299426 BC Ltd", "13035621 BC Ltd.", "1305263 BC Ltd", "1326075 BC Ltd", "1331822 BC Ltd", "1333479 BC Ltd.", "1364433 BC Ltd", "1369672 BC Ltd.", "1372617 BC Ltd", "1415986 BC Ltd", "1431844 BC Ltd.", "1434880 BC Ltd.", "1439021 BC Ltd.", "1444310 BC Ltd.", "1451107 BC Ltd", "1462083 BC Ltd", "1471719 BC Ltd", "1495925 BC Ltd", "1496278 BC Ltd.", "1515353 BC Ltd", "1522844 BC Ltd", "1541031 BC Ltd.", "1568091 BC Ltd.", "1604724 BC Ltd", "1608533 BC Ltd", "24/7 Brother Construction ltd.", "5 River Landscaping", "666 Construction Ltd.", "A 13 Homes & Developments Ltd", "A&B Development Corporation", "AAA Mini", "aabbcc", "Actual Landscaping Inc", "Adnan Cheema", "Advance City Landscaping Ltd", "Aimee Rai", "Ajay Patmat", "Ajma Excavating Ltd", "AK Landscaping Services Ltd", "Akal Demo", "Alpha West Homes", "Alpine", "Alrae Properties Inc", "Aman G Contracting Ltd", "Amandeep Singh", "Amant Construction Ltd", "Amarjit singh", "Amon Sidhu", "Amrik Singh Samra", "AMS Transportation Services Inc", "Anoop", "Apex Demolition & Excavating", "Apollo Excavating & Civil Works Ltd.", "Appelt Properties (9525 King George Upstream) LP c/o Urban One", "Applehill Excavating Ltd.", "Archway Construction", "Arminder Sidhu", "Avis Homes Ltd.", "B.Farid Homes Ltd", "Bachitter s Tiwana", "Bal Landscaping", "Beant", "Beluga Construction Corp.", "BH Millenium Homes", "Bhachu Masonry Ltd.", "Bill Triple Crown Homes", "Bima Properties Group Ltd.", "Bison Excavating", "Brickhouse Building Parker St Ltd", "BS Rebar", "Build Green Homes Ltd", "Buildraw Constructions Ltd", "Bupinder Bansal", "Byld Developments", "Canam Landscaping Ltd", "Canland Excavating Ltd.", "Chahals Homes Ltd.", "Cloverdale Top Soil", "Coastal Peaks Construction", "cobra", "Cobra Stone Slinger", "Croydon 28 Professional Centre LP", "Custom Homes", "Darshan Homes Inc", "Devancorp Development", "Diamond Eleven", "Drain Master", "Dryland Excavating Ltd", "Eagle Eye Excavating", "Eime Excavating", "El + El Investments Ltd", "Emkor Construction Ltd", "Empire Excavating Ltd.", "Empire Park Inc.", "Enviro Landscaping Ltd", "Euro Landscaping Ltd", "Father and Son Masonry", "G & N Trading", "G L Excavating Ltd", "Gilco", "Gillmore homes", "GL Landscaping", "GNA", "Goldlane Homes Ltd", "Gordon Heieis", "Goshawk Builders Ltd.", "GR 8 Development Ltd", "green landscaping", "Gurpinder Pandher", "Gursewak Toor", "GV Homes", "H & R Stone Slinger Ltd", "Harjinder S Sekhon", "Harjir", "Harjit Dehal", "HD Mini", "High End Development Ltd", "High Road Excavating Ltd.", "HPA Construction Ltd.", "HR Demolition Ltd", "HSJ", "Incircle Business", "Ipex Excavating Ltd", "J Brar", "Jack Cewe Construction Ltd.", "Jagpal Litt", "Jasdeep Aujla", "Jaspal Singh", "Jasvir Sangha", "Jasvir Singh", "Jaswinder Chandi", "JCIJ Development Ltd", "JDI Excavations Ltd", "Jimmy Gill", "Josan Rebar Services Ltd", "Jot", "Jrxl Developments Ltd", "Jun Landscaping and Construction", "Kam Girn", "Kamal", "Kanech Dwvelopment Ltd", "Kash Landscaping", "Kashmir Gill", "KCM Construction", "Kesri Enterprises Ltd", "KFA", "Kitty Lam", "Koosha Rezaei", "Koze Design And Build Inc.", "KPC Homes Ltd", "Kulbir Singh", "Lennox Homes", "Lycan Construction", "LZL Industrial development Ltd", "Main Rebar", "Mainland ( Kinda)", "Makori Excavating & Contracting", "Manav Developments Inc.", "Manmohan Singh Jawandha", "Mann Singh Dhadda", "Maple Excavating", "Maple Leaf Rebar Ltd", "Marathon Homes", "MBD Trucking", "Metro Landscape", "Metro MTL Freightways Ltd", "Metro Park Homes", "Michel Levesque", "Millennium Goring Limited Partnership", "Minhas Holdings", "Mohammed Haroon Hanif", "Mountain Valley Landscaping", "Mr. Greens Turf", "Muti Properties Inc.", "Nahal Rebar Ltd.", "Narinder", "Natt Star Homes Ltd.", "Navdeep Grewal", "Neil Smith Construction", "New Age Contracting Ltd", "New Classy Homes", "New Classy Homes Friend", "New Legend Builders Ltd", "New York Painting & Coating Ltd.", "Nihal Excavating & Landscaping Ltd", "NR Excavating", "Oberizon Homes", "One Earth BC Holdings Ltd", "Pacific 49", "Pacific Fort Construction Ltd", "Palwinder S Randhawa", "Panoramic Landscaping", "Parm Sandhu", "Parviz Payashid", "Pavepro Landscaping Ltd", "PBG Construction", "Ping Tang", "Planet Construction Ltd", "Platinum Excavating Ltd.", "Prabdeep Khaira", "Precision Constructions Ltd.", "Prem", "Pro-King Construction Ltd", "Raidex Construction", "Raidex Construction Ltd.", "Rajaman Holdings Ltd", "Ram Bansal", "Ramana Saranam", "Ranbir Johal", "Ranbir/Jasvir Singh Heer", "Ranvir Singh", "Raymon Landscaping", "RB Excavating 2018 Ltd", "Reliable Landscaping", "Rishi Dhir", "Rocky Dhaliwal", "Rory Premium Homes Construction Ltd.", "Royal Standard Homes Ltd", "Rush", "Rush Contractors Group", "S K B Holding Ltd", "Saeed Salehi Citchani", "Sage Brooke Properties", "Sall Contracting", "San Contracting Ltd", "Sandhar Contracting", "Sandhar Demolition Ltd", "Sastra Enterprises Ltd", "SB Seaside Demolition and Excavating Ltd", "Scott Seventy-7 Limited Partnership", "Sekhon Aggregates Ltd", "SFSP", "Sharpline Landscaping Inc.", "Sidhu Bro Excavating", "Silvercrest Custom Homes & Renovations", "SKS Developments 604-446- 9725", "Skylane Construction Ltd", "Skyrise Management Ltd.", "Spring Landscaping Ltd", "SSG Investments Inc", "Stead Fast Concrete Ltd", "Steelage Construction", "Steelcrest Construction Inc", "Sukhjiwan Brar", "Sukhman", "Sukhwinder", "Sunday Homes Ltd", "Sunny Coast Homes", "Super Fast Home Improvement", "Super West Flooring", "Surinder Camy's", "Swift Site Services Ltd.", "T.P.D. Construction Works Ltd", "Taj Excavating Ltd", "Takhar Excavating Ltd", "Taknam", "Tangrie", "Target Stone Slinger Services Ltd", "Tarwinder", "TheOne107", "Tiwana Rebar", "Top Rank Construction", "Triple A Custom Homes Ltd", "Trust Excavation", "Ultralux Homes Inc.", "Urban One Builders CM Inc", "Urban One Special Projects Inc. (PO#2504-4-0041)", "Vancoast Construction Ltd", "Vandy Developments Ltd", "Vivanta Homes Ltd", "VPA Contracting Ltd", "Vsframe Construction", "Way Maker Enterprises Ltd", "WCI Group", "West British Landscaping", "West Coast Integrity Cont.", "West Fraser Holdings Ltd.", "Westlane Developments Ltd.", "Yellow Leaf", "Youran Gardening Ltd.", "Zahid Ahmad"];
+  var CUSTOMERS = (function() {
+    try { var c = JSON.parse(localStorage.getItem('apexCustomers') || 'null'); if (c && c.length) return c; } catch (e) {}
+    return CUSTOMERS_BUILTIN.slice();
+  })();
 
   function escHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
@@ -1686,6 +1710,7 @@
     if (!from || !to) { st.textContent = 'Pick a From and To date.'; return; }
     if (!navigator.onLine) { st.textContent = 'You need signal to export.'; return; }
     btn.disabled = true; st.textContent = 'Getting memos...';
+    await loadCustomers();
     try {
       var all = [], off = 0;
       for (;;) {
@@ -1696,14 +1721,14 @@
         if (page.length < 1000) break;
         off += 1000;
       }
-      var head = ['Memo No','Date','Type','Customer','Address','Phone','Email','Driver','Line','Material','Recycled','Quantity','Unit','Truck','Subhauler','Payment','Delivery only','Wait min','Rental from','Rental to','Rental hours','Summary','Notes','Status','Void reason','Emailed','Signed','Photos','Created'];
+      var head = ['Memo No','Date','Type','Customer','New customer','Address','Phone','Email','Driver','Line','Material','Recycled','Quantity','Unit','Truck','Subhauler','Payment','Delivery only','Wait min','Rental from','Rental to','Rental hours','Summary','Notes','Status','Void reason','Emailed','Signed','Photos','Created'];
       var lines = [head.map(csvCell).join(',')];
       all.forEach(function(r) {
         var m = rowToMemo(r), rental = isRental(m);
         var items = rental ? [{ material: 'Hourly rental', recycled: false, qty: '', unit: '' }] : itemList(m);
         items.forEach(function(it, i) {
           lines.push([
-            r.memo_no, r.memo_date, rental ? 'Hourly rental' : 'Delivery', r.cust_name, r.cust_address, m.custPhone, m.custEmail, m.driver,
+            r.memo_no, r.memo_date, rental ? 'Hourly rental' : 'Delivery', r.cust_name, customerKnown(r.cust_name) ? '' : 'Yes', r.cust_address, m.custPhone, m.custEmail, m.driver,
             i + 1, (it.material === 'Other' && it.materialOther) ? it.materialOther : it.material, it.recycled ? 'Yes' : 'No', it.qty, it.unit,
             truckLabel(m.truck), m.subhauler, m.payType, (!rental && m.deliveryOnly) ? 'Yes' : '', m.waitMin || '',
             rental ? m.rentalFrom : '', rental ? m.rentalTo : '', rental ? (m.rentalMins / 60).toFixed(2) : '',
@@ -1721,7 +1746,212 @@
       st.textContent = 'Could not export: ' + (e.network ? 'no signal.' : (e.message || 'error'));
     } finally { btn.disabled = false; }
   }
+
+  // ---- Customer list from the database ----
+  function normName(n) { return String(n || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+  function customerKnown(n) {
+    var k = normName(n); if (!k) return true;
+    if (!customerKeys || customerKeys.n !== CUSTOMERS.length) { customerKeys = { n: CUSTOMERS.length, set: {} }; CUSTOMERS.forEach(function(c) { customerKeys.set[normName(c)] = 1; }); }
+    return !!customerKeys.set[k];
+  }
+  var customerKeys = null, dbCustCount = 0;
+  async function loadCustomers() {
+    if (!session || !navigator.onLine) return;
+    try {
+      var all = [], off = 0;
+      for (;;) {
+        var res = await sb('/rest/v1/customers?select=name&active=eq.true&order=name.asc&limit=1000&offset=' + off);
+        var page = await res.json().catch(function() { return null; });
+        if (!res.ok || !Array.isArray(page)) return;
+        all = all.concat(page.map(function(r) { return r.name; }));
+        if (page.length < 1000) break;
+        off += 1000;
+      }
+      dbCustCount = all.length;
+      if (!all.length) return;   // table empty or not set up yet: keep what we have
+      CUSTOMERS = all; customerKeys = null;
+      try { localStorage.setItem('apexCustomers', JSON.stringify(all)); } catch (e) {}
+      updateCustCount();
+    } catch (e) {}
+  }
+  window.addEventListener('online', function() { loadCustomers(); });
+  function updateCustCount() {
+    var el = document.getElementById('custCount');
+    if (el) el.textContent = CUSTOMERS.length + ' customers in the list.';
+  }
+
+  // CSV / text parsing
+  function parseCSV(text) {
+    text = text.replace(/^﻿/, '');
+    var first = text.split(/\r?\n/).slice(0, 20).join('\n');
+    var delim = (first.match(/\t/g) || []).length > (first.match(/,/g) || []).length ? '\t' : ',';
+    var rows = [], row = [], cell = '', q = false;
+    for (var i = 0; i < text.length; i++) {
+      var c = text[i];
+      if (q) {
+        if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+        else cell += c;
+      } else if (c === '"') q = true;
+      else if (c === delim) { row.push(cell); cell = ''; }
+      else if (c === '\n' || c === '\r') {
+        if (c === '\r' && text[i + 1] === '\n') i++;
+        row.push(cell); rows.push(row); row = []; cell = '';
+      } else cell += c;
+    }
+    if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+    return rows;
+  }
+  var NAME_HEADERS = ['customer full name', 'customer', 'customer name', 'display name', 'name', 'full name', 'company name', 'company'];
+  function namesFromRows(rows) {
+    var col = 0, start = 0, found = false;
+    for (var r = 0; r < Math.min(rows.length, 25) && !found; r++) {
+      var low = rows[r].map(function(c) { return String(c).trim().toLowerCase(); });
+      for (var h = 0; h < NAME_HEADERS.length; h++) {
+        var ix = low.indexOf(NAME_HEADERS[h]);
+        if (ix >= 0 && low.filter(function(x) { return x; }).length > 1) { col = ix; start = r + 1; found = true; break; }
+      }
+    }
+    var out = [], seen = {};
+    for (var i = start; i < rows.length; i++) {
+      var n = String(rows[i][col] == null ? '' : rows[i][col]).replace(/\s+/g, ' ').trim();
+      if (!n || n.length > 120 || /^total\b/i.test(n) || /^(customer|name)$/i.test(n)) continue;
+      if (!found && rows[i].length > 1 && !rows[i].slice(1).some(function(c) { return String(c).trim(); }) && /^(customer|report|as of|\d{1,2}\/)/i.test(n)) continue;
+      var k = normName(n); if (seen[k]) continue; seen[k] = 1; out.push(n);
+    }
+    return out;
+  }
+  // Minimal .xlsx reader (first sheet)
+  async function inflateRaw(bytes) {
+    var ds = new DecompressionStream('deflate-raw');
+    var w = ds.writable.getWriter(); w.write(bytes); w.close();
+    return new Uint8Array(await new Response(ds.readable).arrayBuffer());
+  }
+  async function xlsxRows(buf) {
+    var dv = new DataView(buf), u8 = new Uint8Array(buf), dec = new TextDecoder();
+    var e = -1;
+    for (var i = u8.length - 22; i >= 0; i--) { if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; } }
+    if (e < 0) throw new Error('That does not look like an Excel file.');
+    var count = dv.getUint16(e + 10, true), p = dv.getUint32(e + 16, true), files = {};
+    for (var k = 0; k < count; k++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) break;
+      var method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true);
+      var name = dec.decode(u8.subarray(p + 46, p + 46 + nl));
+      files[name] = { method: method, csize: csize, lo: lo };
+      p += 46 + nl + el + cl;
+    }
+    async function read(name) {
+      var f = files[name]; if (!f) return null;
+      var ln = dv.getUint16(f.lo + 26, true), le = dv.getUint16(f.lo + 28, true), st = f.lo + 30 + ln + le;
+      var data = u8.subarray(st, st + f.csize);
+      if (f.method === 8) data = await inflateRaw(data);
+      return dec.decode(data);
+    }
+    var sheetName = Object.keys(files).filter(function(n) { return /^xl\/worksheets\/sheet\d+\.xml$/.test(n); }).sort()[0];
+    if (!sheetName) throw new Error('No sheet found in that Excel file.');
+    var parser = new DOMParser(), shared = [];
+    var ssx = await read('xl/sharedStrings.xml');
+    if (ssx) {
+      var sd = parser.parseFromString(ssx, 'application/xml');
+      Array.prototype.forEach.call(sd.getElementsByTagName('si'), function(si) {
+        shared.push(Array.prototype.map.call(si.getElementsByTagName('t'), function(t) { return t.textContent; }).join(''));
+      });
+    }
+    var doc = parser.parseFromString(await read(sheetName), 'application/xml'), rows = [];
+    Array.prototype.forEach.call(doc.getElementsByTagName('row'), function(r) {
+      var arr = [];
+      Array.prototype.forEach.call(r.getElementsByTagName('c'), function(c) {
+        var ref = c.getAttribute('r') || '', m = ref.match(/^([A-Z]+)/), ci = 0;
+        if (m) for (var q = 0; q < m[1].length; q++) ci = ci * 26 + (m[1].charCodeAt(q) - 64);
+        ci = ci ? ci - 1 : arr.length;
+        var t = c.getAttribute('t'), v = c.getElementsByTagName('v')[0], val = '';
+        if (t === 's' && v) val = shared[parseInt(v.textContent)] || '';
+        else if (t === 'inlineStr') val = Array.prototype.map.call(c.getElementsByTagName('t'), function(x) { return x.textContent; }).join('');
+        else if (v) val = v.textContent;
+        while (arr.length < ci) arr.push('');
+        arr[ci] = val;
+      });
+      rows.push(arr);
+    });
+    return rows;
+  }
+
+  var pendingCust = [];
+  function showImportPreview(names) {
+    var st = document.getElementById('custImpStatus'), list = document.getElementById('custImpList'), btn = document.getElementById('custImpBtn');
+    var fresh = names.filter(function(n) { return !customerKnown(n); });
+    pendingCust = fresh;
+    if (!names.length) { st.textContent = 'No customer names found in that file.'; list.innerHTML = ''; btn.style.display = 'none'; return; }
+    st.textContent = names.length + ' names found. ' + (names.length - fresh.length) + ' already in the app. ' + fresh.length + ' new.';
+    list.innerHTML = fresh.slice(0, 60).map(escHtml).join('<br>') + (fresh.length > 60 ? '<br>and ' + (fresh.length - 60) + ' more' : '');
+    btn.style.display = fresh.length ? '' : 'none';
+    btn.textContent = 'Add ' + fresh.length + ' new customer' + (fresh.length === 1 ? '' : 's');
+  }
+  async function custFileChosen(inp) {
+    var f = inp.files && inp.files[0], st = document.getElementById('custImpStatus');
+    if (!f) return;
+    st.textContent = 'Reading file...';
+    try {
+      var rows;
+      if (/\.xlsx$/i.test(f.name)) rows = await xlsxRows(await f.arrayBuffer());
+      else rows = parseCSV(await f.text());
+      showImportPreview(namesFromRows(rows));
+    } catch (e) { st.textContent = 'Could not read that file: ' + (e.message || 'error'); document.getElementById('custImpBtn').style.display = 'none'; }
+  }
+  function custPasteChanged() {
+    var t = document.getElementById('custPaste').value;
+    if (!t.trim()) { document.getElementById('custImpStatus').textContent = ''; document.getElementById('custImpList').innerHTML = ''; document.getElementById('custImpBtn').style.display = 'none'; return; }
+    var rows = t.split(/\r?\n/).map(function(l) { return [l]; });
+    showImportPreview(namesFromRows(t.indexOf('\t') > -1 ? parseCSV(t) : rows));
+  }
+  async function custImportGo() {
+    var st = document.getElementById('custImpStatus'), btn = document.getElementById('custImpBtn');
+    if (!pendingCust.length) return;
+    if (!navigator.onLine) { st.textContent = 'You need signal to add customers.'; return; }
+    btn.disabled = true; st.textContent = 'Adding...';
+    try {
+      var toAdd = pendingCust.slice();
+      if (!dbCustCount) {   // first time: also save the list built into the app
+        var have = {}; toAdd.forEach(function(n) { have[normName(n)] = 1; });
+        CUSTOMERS_BUILTIN.forEach(function(n) { if (!have[normName(n)]) { have[normName(n)] = 1; toAdd.push(n); } });
+      }
+      for (var i = 0; i < toAdd.length; i += 200) {
+        var chunk = toAdd.slice(i, i + 200).map(function(n) { return { name: n }; });
+        var res = await sb('/rest/v1/customers?on_conflict=name_key', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Prefer': 'resolution=ignore-duplicates,return=minimal' }, body: JSON.stringify(chunk) });
+        if (!res.ok) throw httpErr(res, await res.json().catch(function() { return null; }));
+      }
+      var n = pendingCust.length; pendingCust = [];
+      await loadCustomers();
+      document.getElementById('custFile').value = ''; document.getElementById('custPaste').value = '';
+      document.getElementById('custImpList').innerHTML = ''; btn.style.display = 'none';
+      st.textContent = n + ' customer(s) added. The list now has ' + CUSTOMERS.length + '.';
+    } catch (e) {
+      st.textContent = 'Could not add: ' + (e.network ? 'no signal.' : (e.message || 'error'));
+    } finally { btn.disabled = false; }
+  }
+  async function loadNewCustomers() {
+    var out = document.getElementById('newCustList'), btn = document.getElementById('newCustBtn');
+    if (!navigator.onLine) { out.textContent = 'You need signal.'; return; }
+    btn.disabled = true; out.textContent = 'Looking...';
+    try {
+      var d = new Date(); d.setDate(d.getDate() - 60);
+      var from = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      var res = await sb('/rest/v1/memos?select=cust_name,memo_no,memo_date&status=eq.active&memo_date=gte.' + from + '&order=memo_no.asc&limit=1000');
+      var rows = await res.json().catch(function() { return null; });
+      if (!res.ok || !Array.isArray(rows)) throw httpErr(res, rows);
+      var seen = {}, list = [];
+      rows.forEach(function(r) {
+        if (customerKnown(r.cust_name)) return;
+        var k = normName(r.cust_name);
+        if (!seen[k]) { seen[k] = { name: String(r.cust_name).trim(), count: 0, first: r.memo_no }; list.push(seen[k]); }
+        seen[k].count++;
+      });
+      out.innerHTML = list.length ? list.map(function(x) { return escHtml(x.name) + ' (' + x.count + ' memo' + (x.count === 1 ? '' : 's') + ', first #' + padNum(x.first) + ')'; }).join('<br>') : 'None. Every customer on recent memos is already in the list.';
+    } catch (e) { out.textContent = 'Could not load: ' + (e.network ? 'no signal.' : (e.message || 'error')); }
+    finally { btn.disabled = false; }
+  }
+
   function setupExport() {
+    document.getElementById('custCard').style.display = isAdmin() ? 'block' : 'none'; updateCustCount();
     document.getElementById('exportCard').style.display = isAdmin() ? 'block' : 'none';
     var t = localDate();
     if (!document.getElementById('expTo').value) document.getElementById('expTo').value = t;
