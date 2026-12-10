@@ -6,6 +6,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Apex Slinger">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#C0392B">
 <title>Apex Slinger — Delivery Memo</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -98,6 +101,63 @@
   .material-tag { background: #fef5f4; color: #C0392B; border: 1px solid rgba(192,57,43,0.2); border-radius: 20px; padding: 2px 10px; font-size: 12px; font-weight: 600; }
   .preview-notes-block { margin-top: 8px; }
   .preview-notes-block .preview-key { margin-bottom: 6px; display: block; }
+  .photo-add { width:100%; background:white; border:1.5px dashed #C0392B; color:#C0392B; border-radius:12px; padding:14px; font-size:15px; font-weight:600; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; -webkit-appearance:none; }
+  .photo-add svg { width:20px; height:20px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .photo-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:10px; }
+  .photo-thumb { position:relative; aspect-ratio:1; border-radius:10px; overflow:hidden; border:1px solid #d1d1d6; background:#eee; }
+  .photo-thumb img { width:100%; height:100%; object-fit:cover; display:block; }
+  .photo-thumb button { position:absolute; top:4px; right:4px; width:24px; height:24px; border-radius:50%; border:none; background:rgba(0,0,0,0.65); color:white; font-size:15px; line-height:24px; padding:0; cursor:pointer; }
+  .photo-hint { font-size:12px; color:#8e8e93; margin-top:6px; }
+  .suggest { position:relative; }
+  .suggest-list { display:none; position:absolute; left:0; right:0; top:100%; margin-top:4px; background:white; border:1px solid #d1d1d6; border-radius:10px; max-height:240px; overflow-y:auto; z-index:50; box-shadow:0 6px 18px rgba(0,0,0,0.12); -webkit-overflow-scrolling:touch; }
+  .suggest-list.show { display:block; }
+  .suggest-item { padding:11px 13px; font-size:15px; border-bottom:1px solid #f2f2f7; cursor:pointer; }
+  .suggest-item:last-child { border-bottom:none; }
+  .suggest-item:active { background:#fef5f4; }
+  .suggest-item b { color:#C0392B; font-weight:600; }
+  .suggest-new { color:#8e8e93; font-size:13px; }
+  .sig-wrap { background:white; border:1px solid #d1d1d6; border-radius:12px; overflow:hidden; }
+  .sig-wrap canvas { display:block; width:100%; height:150px; touch-action:none; background:white; }
+  .sig-bar { display:flex; justify-content:space-between; align-items:center; padding:8px 12px; border-top:1px solid #e5e5ea; font-size:12px; color:#8e8e93; }
+  .sig-bar button { background:none; border:none; color:#C0392B; font-size:13px; font-weight:600; cursor:pointer; padding:4px 0; }
+  .sig-img { background:white; border:1px solid #e5e5ea; border-radius:8px; padding:6px; }
+  .sig-img img { display:block; max-width:100%; height:80px; object-fit:contain; margin:0 auto; }
+  .check-row { display:flex; align-items:center; gap:10px; background:white; border:1px solid #d1d1d6; border-radius:10px; padding:11px 13px; font-size:15px; cursor:pointer; user-select:none; }
+  .check-row input { width:20px; height:20px; accent-color:#C0392B; flex-shrink:0; }
+  .check-row + .field-group, .check-row + .check-row { margin-top:10px; }
+  .totals-box { background:white; border:1px solid #d1d1d6; border-radius:12px; padding:10px 14px; margin-top:12px; }
+  .totals-box .t-row { display:flex; justify-content:space-between; font-size:14px; padding:3px 0; color:#3c3c43; }
+  .totals-box .t-row.grand { font-weight:700; font-size:16px; color:#1c1c1e; border-top:1px solid #e5e5ea; margin-top:4px; padding-top:7px; }
+  .totals-box .t-note { font-size:13px; color:#8e8e93; padding:2px 0; }
+  .wait-box { display:flex; align-items:center; gap:12px; background:white; border:1px solid #d1d1d6; border-radius:12px; padding:10px 12px; margin-bottom:10px; }
+  .wait-clock { font-size:26px; font-weight:700; font-variant-numeric:tabular-nums; min-width:76px; }
+  .wait-box button { margin-left:auto; background:#C0392B; color:white; border:none; border-radius:10px; padding:11px 16px; font-size:15px; font-weight:600; cursor:pointer; -webkit-appearance:none; }
+  .wait-box button.running { background:#1c1c1e; }
+  .preview-row.total-row { font-weight:700; }
+  .preview-row.total-row .preview-key { color:#1c1c1e; }
+  .h-pending { font-size:12px; color:#b45309; margin-top:3px; }
+  .h-error { font-size:12px; color:#C0392B; margin-top:3px; }
+  .seg { display:flex; background:#e5e5ea; border-radius:12px; padding:3px; margin-bottom:16px; }
+  .seg-btn { flex:1; border:none; background:none; padding:10px 6px; font-size:14px; font-weight:600; color:#3c3c43; border-radius:10px; cursor:pointer; -webkit-appearance:none; }
+  .seg-btn.active { background:white; color:#C0392B; box-shadow:0 1px 3px rgba(0,0,0,0.15); }
+  .only-rental { display:none; }
+  .mode-rental .only-delivery { display:none; }
+  .mode-rental .only-rental { display:block; }
+  .now-btn { background:none; border:none; color:#C0392B; font-size:12px; font-weight:600; padding:6px 0 0; cursor:pointer; -webkit-appearance:none; }
+  .summary-box { background:#f2f2f7; border:1px solid #e5e5ea; border-radius:10px; padding:10px 12px; font-size:14px; line-height:1.5; color:#3c3c43; min-height:40px; }
+  .notes-sub { font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.06em; color:#8e8e93; margin:10px 0 4px; }
+  .extra-card { background:white; border:1px solid #d1d1d6; border-radius:12px; padding:12px; margin-top:10px; }
+  .extra-card .xhead { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; font-size:13px; font-weight:600; color:#8e8e93; text-transform:uppercase; letter-spacing:0.05em; }
+  .extra-card .xrm { background:none; border:none; color:#C0392B; font-size:14px; font-weight:600; padding:4px; }
+  .extra-card select, .extra-card input[type=text] { width:100%; }
+  .extra-card .xrow { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:8px; }
+  .add-mat { width:100%; margin-top:10px; padding:12px; background:white; border:1.5px dashed #C0392B; color:#C0392B; border-radius:12px; font-size:15px; font-weight:600; }
+  .login-screen { position:fixed; inset:0; z-index:1000; background:#f2f2f7; display:flex; align-items:center; justify-content:center; padding:20px; overflow:auto; }
+  .login-card { width:100%; max-width:380px; background:white; border-radius:18px; padding:26px 22px; box-shadow:0 4px 24px rgba(0,0,0,0.08); }
+  .login-logo { width:64px; height:64px; border-radius:14px; background:black; display:block; margin:0 auto 12px; object-fit:contain; }
+  .login-card h1 { font-size:22px; text-align:center; margin:0 0 4px; }
+  .login-card p.sub { text-align:center; color:#8e8e93; font-size:14px; margin:0 0 18px; }
+  .login-err { color:#C0392B; font-size:14px; min-height:20px; margin:6px 0 10px; }
   .notes-box { background: #f2f2f7; border-radius: 8px; padding: 10px 12px; font-size: 14px; color: #1c1c1e; line-height: 1.6; white-space: pre-wrap; }
   .action-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
   .action-pair .btn-secondary, .action-pair .btn-primary { margin-top: 0; }
@@ -142,6 +202,24 @@
 <body>
 <div class="app">
 
+  <div class="login-screen" id="loginScreen">
+    <form class="login-card" onsubmit="doLogin(); return false;" autocomplete="on">
+      <img class="login-logo" id="loginLogo" alt="Apex Slinger" />
+      <h1>Apex Slinger</h1>
+      <p class="sub">Driver sign in</p>
+      <div class="field-group">
+        <label class="field-label">Username</label>
+        <input type="text" id="loginUser" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="e.g. harpreet" />
+      </div>
+      <div class="field-group">
+        <label class="field-label">Password</label>
+        <input type="password" id="loginPass" autocomplete="current-password" />
+      </div>
+      <div class="login-err" id="loginErr"></div>
+      <button type="submit" class="btn-primary" id="loginBtn">Sign in</button>
+    </form>
+  </div>
+
   <div class="header">
     <div class="header-inner">
       <div class="header-logo" style="background:black;">
@@ -149,11 +227,11 @@
       </div>
       <div>
         <div class="header-title">Apex Slinger</div>
-        <div class="header-sub">Delivery Memo</div>
+        <div class="header-sub" id="headerSub">Delivery Memo</div>
       </div>
       <div class="memo-badge">
-        <div class="label">MEMO NO.</div>
-        <div class="num" id="memoNum">2048</div>
+        <div class="label">LAST MEMO NO.</div>
+        <div class="num" id="memoNum">&mdash;</div>
       </div>
     </div>
   </div>
@@ -179,6 +257,11 @@
 
   <!-- FORM PANEL -->
   <div class="panel active" id="panel-form">
+    <div class="banner info" id="editBanner">
+      <svg viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+      <span id="editMsg">Editing memo</span>
+      <button type="button" onclick="cancelEdit()" style="margin-left:auto;background:none;border:none;color:#1a4f9e;font-weight:600;font-size:13px;cursor:pointer;">Cancel</button>
+    </div>
     <div class="banner success" id="formSuccessBanner">
       <svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
       <span id="formSuccessMsg">Memo saved!</span>
@@ -188,13 +271,21 @@
       <span id="formErrorMsg">Please fill in all required fields.</span>
     </div>
 
+    <div class="seg" id="typeSeg">
+      <button type="button" class="seg-btn active" data-type="delivery" onclick="setType('delivery')">Delivery</button>
+      <button type="button" class="seg-btn" data-type="rental" onclick="setType('rental')">Hourly rental</button>
+    </div>
+
     <div class="section-title">Customer info</div>
     <div class="field-group">
       <label class="field-label">Customer / company <span class="req">*</span></label>
-      <input type="text" id="custName" placeholder="Apple Hill Exp Ltd" autocomplete="organization" />
+      <div class="suggest">
+        <input type="text" id="custName" placeholder="Start typing a customer name" autocomplete="off" autocapitalize="words" oninput="showSuggestions()" onfocus="showSuggestions()" />
+        <div class="suggest-list" id="suggestList"></div>
+      </div>
     </div>
     <div class="field-group">
-      <label class="field-label">Delivery address <span class="req">*</span></label>
+      <label class="field-label"><span id="addrLabel">Delivery address</span> <span class="req">*</span></label>
       <input type="text" id="custAddress" placeholder="1323 Compton Crescent, Delta, BC" />
     </div>
     <div class="two-col">
@@ -212,13 +303,20 @@
       <input type="email" id="custEmail" placeholder="customer@example.com" autocomplete="email" />
     </div>
 
+    <div class="only-delivery">
     <div class="section-title">Material type</div>
     <div class="mat-grid">
-      <div class="mat-btn selected" data-mat="Gravel" onclick="selectMat(this)">Gravel</div>
+      <div class="mat-btn selected" data-mat="3/4 Clear Crush" onclick="selectMat(this)">3/4 Clear Crush</div>
       <div class="mat-btn" data-mat="Roadbase" onclick="selectMat(this)">Roadbase</div>
       <div class="mat-btn" data-mat="Sand" onclick="selectMat(this)">Sand</div>
       <div class="mat-btn" data-mat="Topsoil" onclick="selectMat(this)">Topsoil</div>
+      <label class="check-row" style="grid-column: span 2;"><input type="checkbox" id="recycleChk" /> Recycled material</label>
       <div class="mat-btn wide" data-mat="Other" onclick="selectMat(this)">Other</div>
+    </div>
+    <div class="field-group" id="otherWrap" style="display:none;margin-top:10px;">
+      <label class="field-label">What material is it? <span class="req">*</span></label>
+      <input type="text" id="otherMat" placeholder="e.g. 3/4 minus, drain rock, washed rock" autocapitalize="sentences" />
+    </div>
     </div>
 
     <div class="section-title">Truck</div>
@@ -239,32 +337,116 @@
         <svg viewBox="0 0 24 24"><rect x="1" y="3" width="15" height="13" rx="1"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
         Truck 4
       </div>
+      <div class="truck-btn" data-truck="Dump" onclick="selectTruck(this)">
+        <svg viewBox="0 0 24 24"><rect x="1" y="3" width="15" height="13" rx="1"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+        Dump Truck
+      </div>
+      <div class="truck-btn" data-truck="Other" onclick="selectTruck(this)">
+        <svg viewBox="0 0 24 24"><rect x="1" y="3" width="15" height="13" rx="1"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+        Other Truck
+      </div>
+    </div>
+    <div class="field-group" id="subWrap" style="display:none;margin-top:10px;">
+      <label class="field-label">Which subhauler? <span class="req">*</span></label>
+      <select id="subSel">
+        <option value="">Choose...</option>
+        <option value="Target">Target</option>
+        <option value="H&amp;R">H&amp;R</option>
+        <option value="Cobra">Cobra</option>
+        <option value="Other">Other subhauler</option>
+      </select>
+      <input type="text" id="subOther" placeholder="Subhauler name" style="display:none;margin-top:8px;" />
     </div>
 
-    <div class="section-title">Payment & details</div>
+    <div class="only-rental">
+      <div class="section-title">Rental time</div>
+      <div class="two-col">
+        <div class="field-group">
+          <label class="field-label">From <span class="req">*</span></label>
+          <input type="time" id="rFrom" oninput="updateRental()" />
+          <button type="button" class="now-btn" onclick="setNow('rFrom')">Use current time</button>
+        </div>
+        <div class="field-group">
+          <label class="field-label">To <span class="req">*</span></label>
+          <input type="time" id="rTo" oninput="updateRental()" />
+          <button type="button" class="now-btn" onclick="setNow('rTo')">Use current time</button>
+        </div>
+      </div>
+      <div class="totals-box" id="rentalTotal"></div>
+    </div>
+
+    <div class="section-title">Payment</div>
+    <div class="field-group">
+      <label class="field-label">Payment type</label>
+      <select id="payType">
+        <option value="Apex Account">Apex Account</option>
+        <option value="Customer Account">Cust. Account</option>
+        <option value="Customer VISA">Cust. VISA</option>
+        <option value="Other Account">Other Account</option>
+        <option value="Cash">Cash</option>
+      </select>
+    </div>
+    <div class="only-delivery">
     <div class="two-col">
       <div class="field-group">
-        <label class="field-label">Payment type</label>
-        <select id="payType">
-          <option value="Apex Account">Apex Account</option>
-          <option value="Customer Account">Cust. Account</option>
-          <option value="Customer VISA">Cust. VISA</option>
-          <option value="Other Account">Other Account</option>
-        </select>
+        <label class="field-label">Quantity <span class="req">*</span></label>
+        <input type="text" id="qty" inputmode="decimal" value="1" />
       </div>
       <div class="field-group">
-        <label class="field-label">Price / load</label>
-        <input type="text" id="price" placeholder="$0.00" />
+        <label class="field-label">Unit</label>
+        <select id="unit">
+          <option value="Load">Load</option>
+          <option value="Small load (12 t)">Small load (12 t)</option>
+          <option value="Big load (18 t)">Big load (18 t)</option>
+          <option value="Tonne">Tonne</option>
+          <option value="Yard">Yard</option>
+        </select>
       </div>
     </div>
+    <div id="extraItems"></div>
+    <button type="button" class="add-mat" onclick="addExtraItem()">+ Add another material</button>
+    <div style="height:10px"></div>
+    <label class="check-row"><input type="checkbox" id="delivChk" /> Delivery only</label>
+
+    <div class="section-title">Wait time</div>
     <div class="field-group">
-      <label class="field-label">Notes / description <span class="req">*</span></label>
-      <textarea id="notes" rows="3" placeholder="e.g. 1 Big Load of 3/4 Clear Crush Recycle&#10;On Apple Hill Account"></textarea>
+      <label class="field-label">Wait time (minutes)</label>
+      <input type="text" id="waitMin" inputmode="numeric" placeholder="0" />
+    </div>
+    </div>
+
+    <div class="section-title">Summary & notes</div>
+    <div class="field-group">
+      <label class="field-label">Summary <span style="font-weight:400;color:#8e8e93;">(fills in automatically)</span></label>
+      <div class="summary-box" id="summaryBox"></div>
+    </div>
+    <div class="field-group">
+      <label class="field-label">Notes <span style="font-weight:400;color:#8e8e93;">(optional)</span></label>
+      <textarea id="notes" rows="3" placeholder="Anything else the customer or office should know"></textarea>
+    </div>
+
+    <div class="only-delivery">
+    <div class="section-title">Material slips</div>
+    <input type="file" id="photoInput" accept="image/*" capture="environment" style="display:none" onchange="addPhotos(this)" />
+    <button type="button" class="photo-add" onclick="document.getElementById('photoInput').click()">
+      <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      Take photo of slip
+    </button>
+    <div class="photo-grid" id="photoGrid"></div>
+    <div class="photo-hint" id="photoHint">Up to 4 photos. Tap again to add another.</div>
+
+    </div>
+
+    <div class="section-title" id="sigTitle">Received material &mdash; customer signature</div>
+    <p style="font-size:12px;line-height:1.5;color:#6c6c70;margin:0 0 10px;">Apex Slinger Ltd. is not responsible for damages while working on this project. Material will be delivered to the curb. Customers assume full responsibility for damages to equipment and/or property including cracked or broken curbs, gutters, sidewalks or underground utilities as a result of customer specified access. Any wait time or clean up will incur an extra charge.</p>
+    <div class="sig-wrap">
+      <canvas id="sigCanvas"></canvas>
+      <div class="sig-bar"><span id="sigHint">Customer signs above with a finger</span><button type="button" onclick="clearSignature()">Clear</button></div>
     </div>
 
     <button class="btn-primary" onclick="submitMemo()" id="submitBtn">
       <svg viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-      Save &amp; Preview Memo
+      <span id="submitLabel">Save &amp; Preview Memo</span>
     </button>
   </div>
 
@@ -278,6 +460,10 @@
       <div class="banner success" id="sentBanner">
         <svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
         <span id="sentMsg">Email sent!</span>
+      </div>
+      <div class="banner info" id="pendingBanner">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        <span>No signal. This memo is saved and will email automatically when the phone is back online. Keep the app installed on the home screen.</span>
       </div>
       <div class="banner error" id="sendErrBanner">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
@@ -294,29 +480,29 @@
             <div class="preview-co-addr">14050–66A Ave, Surrey BC · 778-990-4000</div>
           </div>
           <div class="preview-num">
-            <div class="label">DELIVERY MEMO</div>
+            <div class="label" id="pTitle">DELIVERY MEMO</div>
             <div class="val" id="pNum">#2048</div>
           </div>
         </div>
         <div class="preview-body">
-          <div class="preview-row"><span class="preview-key">Date</span><span class="preview-val" id="pDate">—</span></div>
-          <div class="preview-row"><span class="preview-key">To</span><span class="preview-val" id="pCust">—</span></div>
-          <div class="preview-row"><span class="preview-key">Address</span><span class="preview-val" id="pAddr">—</span></div>
-          <div class="preview-row"><span class="preview-key">Phone</span><span class="preview-val" id="pPhone">—</span></div>
-          <div class="preview-row"><span class="preview-key">Email</span><span class="preview-val" id="pEmail">—</span></div>
-          <div class="preview-row"><span class="preview-key">Material</span><span class="preview-val"><span class="material-tag" id="pMat">Gravel</span></span></div>
-          <div class="preview-row"><span class="preview-key">Truck</span><span class="preview-val" id="pTruck">—</span></div>
-          <div class="preview-row"><span class="preview-key">Payment</span><span class="preview-val" id="pPay">—</span></div>
-          <div class="preview-row"><span class="preview-key">Price</span><span class="preview-val" id="pPrice">—</span></div>
-          <div class="preview-notes-block">
-            <span class="preview-key">Notes</span>
-            <div class="notes-box" id="pNotes">—</div>
+          <div id="pRows"></div>
+          <div class="preview-notes-block" id="pNotesBlock">
+            <span class="preview-key" id="pNotesLabel">Summary</span>
+            <div class="notes-box" id="pNotes"></div>
+          </div>
+          <div class="preview-notes-block" id="pSigBlock" style="display:none;">
+            <span class="preview-key" id="pSigLabel">Received material &mdash; signature</span>
+            <div class="sig-img"><img id="pSig" alt="Customer signature" /></div>
+          </div>
+          <div class="preview-notes-block" id="pPhotosBlock" style="display:none;">
+            <span class="preview-key">Material slips</span>
+            <div class="photo-grid" id="pPhotos"></div>
           </div>
         </div>
       </div>
 
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;">
-        <button class="btn-secondary" onclick="showTab('form')">
+        <button class="btn-secondary" onclick="editCurrent()">
           <svg viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
           Edit
         </button>
@@ -352,75 +538,278 @@
       <p><strong>Add to home screen:</strong> In Safari, tap the Share button then "Add to Home Screen" so drivers can open this like an app.</p>
     </div>
 
-    <div class="section-title">Resend API key</div>
+    <div class="section-title">Account</div>
     <div class="settings-card">
-      <p class="hint">Your API key is stored on this device only and never sent anywhere except Resend.</p>
-      <div class="field-group">
-        <label class="field-label">API key</label>
-        <input type="password" id="apiKeyInput" placeholder="re_xxxxxxxxxxxxxxxxxxxx" autocomplete="off" />
-      </div>
-      <div class="key-status unset" id="keyStatus">⚠ No API key saved</div>
-      <button class="btn-primary" onclick="saveApiKey()" style="margin-top:12px;">
-        <svg viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-        Save API key
-      </button>
-    </div>
-
-    <div class="section-title">Sender details</div>
-    <div class="settings-card">
-      <div class="field-group">
-        <label class="field-label">From email</label>
-        <input type="email" id="fromEmail" value="info@apexslinger.ca" />
-      </div>
-      <div class="field-group">
-        <label class="field-label">From name</label>
-        <input type="text" id="fromName" value="Apex Slinger Ltd." />
-      </div>
-      <button class="btn-primary" onclick="saveSettings()" style="margin-top:4px;">
-        <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
-        Save sender details
-      </button>
-    </div>
-
-    <div class="section-title">Memo numbering</div>
-    <div class="settings-card">
-      <p class="hint">Set the starting number for the next memo.</p>
-      <div class="field-group">
-        <label class="field-label">Next memo number</label>
-        <input type="text" id="memoStartInput" placeholder="2048" />
-      </div>
-      <button class="btn-secondary" onclick="saveMemoNum()">
-        <svg viewBox="0 0 24 24"><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/></svg>
-        Update number
-      </button>
+      <p class="hint" style="margin-top:0;">Signed in as <strong id="acctName"></strong> <span id="acctRole"></span></p>
+      <p class="hint" id="syncStatus"></p>
+      <button class="btn-primary" onclick="signOut()" style="margin-top:8px;">Sign out</button>
     </div>
   </div>
 
 </div>
 
 <script>
-  var selectedMat = 'Gravel';
-  var selectedTruck = '2';
-  var memos = JSON.parse(localStorage.getItem('apexMemos') || '[]');
-  var memoCounter = parseInt(localStorage.getItem('apexMemoCounter') || '2048');
+  var selectedMat = '3/4 Clear Crush';
+  var selectedTruck = localStorage.getItem('apexTruck') || '2';
+  var editingNum = null;
+  var memos = JSON.parse(localStorage.getItem('apexMemosV2') || '[]');
   var currentMemo = null;
+  var memImages = {};
 
-  document.getElementById('memoNum').textContent = memoCounter;
-  document.getElementById('memoStartInput').value = memoCounter;
-  document.getElementById('delivDate').value = new Date().toISOString().split('T')[0];
-
-  var savedKey = localStorage.getItem('apexResendKey');
-  if (savedKey) {
-    document.getElementById('apiKeyInput').value = savedKey;
-    document.getElementById('keyStatus').textContent = '✓ API key saved';
-    document.getElementById('keyStatus').className = 'key-status set';
+  function localDate() {
+    var d = new Date();
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
   }
-  var sf = localStorage.getItem('apexFromEmail');
-  if (sf) document.getElementById('fromEmail').value = sf;
-  var sn = localStorage.getItem('apexFromName');
-  if (sn) document.getElementById('fromName').value = sn;
+  document.getElementById('delivDate').value = localDate();
 
-  updateHistory();
+  if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+    navigator.serviceWorker.register('sw.js').catch(function() {});
+  }
+
+  // ---- Supabase connection (public key: safe to be in the app) ----
+  var SB_URL = 'https://jbaivpkznceeocznspkh.supabase.co';
+  var SB_KEY = 'sb_publishable__mtW4D5YVuG5iVIjPYDuiA_bFinoNKI';
+  var DRIVER_DOMAIN = 'drivers.apexslinger.ca';
+  var session = null, profile = null;
+  try { session = JSON.parse(localStorage.getItem('apexSession') || 'null'); profile = JSON.parse(localStorage.getItem('apexProfile') || 'null'); } catch (e) {}
+
+  function uuid() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) { var r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); });
+  }
+  function isAdmin() { return !!(profile && profile.role === 'admin'); }
+  function httpErr(res, d) {
+    var e = new Error((d && (d.message || d.error_description || d.error || d.msg)) || ('Error ' + res.status));
+    e.status = res.status; return e;
+  }
+  function setSession(d) {
+    session = {
+      access_token: d.access_token, refresh_token: d.refresh_token,
+      expires_at: d.expires_at || (Math.floor(Date.now() / 1000) + (d.expires_in || 3600)),
+      user_id: (d.user && d.user.id) || (session && session.user_id)
+    };
+    localStorage.setItem('apexSession', JSON.stringify(session));
+  }
+  async function sbToken(body, grant) {
+    var res;
+    try {
+      res = await fetch(SB_URL + '/auth/v1/token?grant_type=' + grant, {
+        method: 'POST', headers: { 'apikey': SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+      });
+    } catch (e) { e.network = true; throw e; }
+    var d = await res.json().catch(function() { return {}; });
+    if (!res.ok) throw httpErr(res, d);
+    return d;
+  }
+  async function freshToken() {
+    if (!session) { var e0 = new Error('Not signed in'); e0.status = 401; throw e0; }
+    if (session.expires_at - Math.floor(Date.now() / 1000) > 60) return session.access_token;
+    try { setSession(await sbToken({ refresh_token: session.refresh_token }, 'refresh_token')); return session.access_token; }
+    catch (e) {
+      if (e.status === 400 || e.status === 401 || e.status === 403) forceLogout('Your session ended. Please sign in again.');
+      throw e;
+    }
+  }
+  async function sb(path, opts) {
+    opts = opts || {};
+    var tok = await freshToken();
+    var headers = Object.assign({ 'apikey': SB_KEY, 'Authorization': 'Bearer ' + tok }, opts.headers || {});
+    try { return await fetch(SB_URL + path, { method: opts.method || 'GET', headers: headers, body: opts.body }); }
+    catch (e) { e.network = true; throw e; }
+  }
+
+  // ---- Sign in / out ----
+  document.getElementById('loginLogo').src = document.querySelector('.header-logo img').src;
+  function showLogin(msg) {
+    document.getElementById('loginErr').textContent = msg || '';
+    document.getElementById('loginPass').value = '';
+    document.getElementById('loginScreen').style.display = 'flex';
+  }
+  function forceLogout(msg) {
+    session = null; profile = null;
+    localStorage.removeItem('apexSession'); localStorage.removeItem('apexProfile');
+    showLogin(msg);
+  }
+  async function loadProfile() {
+    var res = await sb('/rest/v1/profiles?id=eq.' + session.user_id + '&select=id,full_name,role,active');
+    var rows = await res.json().catch(function() { return []; });
+    if (!res.ok || !rows.length) { var e = new Error('Your account is not set up yet. Please tell the office.'); throw e; }
+    profile = rows[0];
+    localStorage.setItem('apexProfile', JSON.stringify(profile));
+  }
+  async function doLogin() {
+    var u = document.getElementById('loginUser').value.trim(), pw = document.getElementById('loginPass').value;
+    var err = document.getElementById('loginErr'), btn = document.getElementById('loginBtn');
+    err.textContent = '';
+    if (!u || !pw) { err.textContent = 'Enter your username and password.'; return; }
+    var email = u.indexOf('@') > -1 ? u : u.toLowerCase().replace(/\s+/g, '') + '@' + DRIVER_DOMAIN;
+    btn.disabled = true; btn.textContent = 'Signing in...';
+    try {
+      setSession(await sbToken({ email: email, password: pw }, 'password'));
+      await loadProfile();
+      if (!profile.active) { forceLogout('This account is switched off. Please tell the office.'); return; }
+      startApp();
+    } catch (e) {
+      err.textContent = e.network ? 'No signal. You need a connection to sign in.' : (e.status === 400 ? 'Wrong username or password.' : (e.message || 'Could not sign in.'));
+    } finally { btn.disabled = false; btn.textContent = 'Sign in'; }
+  }
+  function unsyncedMine() {
+    return memos.filter(function(m) { return session && m.driverId === session.user_id && (!m.synced || m.dirty || m.filesDirty); });
+  }
+  function signOut() {
+    var n = unsyncedMine().length;
+    if (n && !confirm(n + ' memo(s) have not uploaded yet. Signing out will delete them from this phone. Sign out anyway?')) return;
+    if (!n && !confirm('Sign out?')) return;
+    memos = []; currentMemo = null;
+    localStorage.removeItem('apexMemosV2');
+    openDB(function(db) { if (db) db.transaction('photos', 'readwrite').objectStore('photos').clear(); });
+    forceLogout('');
+    resetForm(); updateHistory();
+    document.getElementById('previewContent').style.display = 'none';
+    document.getElementById('previewEmpty').style.display = '';
+    showTab('form');
+  }
+  function startApp() {
+    document.getElementById('loginScreen').style.display = 'none';
+    document.getElementById('acctName').textContent = profile.full_name || '';
+    document.getElementById('acctRole').textContent = isAdmin() ? '(admin)' : '';
+    updateMemoBadge(); updateHistory();
+    refreshRemote().then(function() { flushPending(); });
+  }
+
+  // ---- Memos: local copy + server sync ----
+  function persistMemos() { try { localStorage.setItem('apexMemosV2', JSON.stringify(memos)); } catch (e) {} }
+  var LOCAL_ONLY = ['id','num','clientId','driverId','synced','dirty','filesDirty','sent','sentAt','pendingSend','sendError','syncError','status','timestamp'];
+  function dataOf(m) {
+    var d = {}; Object.keys(m).forEach(function(k) { if (LOCAL_ONLY.indexOf(k) < 0 && m[k] !== undefined) d[k] = m[k]; }); return d;
+  }
+  function rowToMemo(r) {
+    var m = Object.assign({}, r.data || {});
+    m.id = r.id; m.num = r.memo_no; m.clientId = r.client_id; m.driverId = r.driver_id;
+    m.synced = true; m.dirty = false; m.filesDirty = false;
+    m.sent = !!r.email_sent_at; if (r.email_sent_at) m.sentAt = Date.parse(r.email_sent_at);
+    m.status = r.status; m.timestamp = Date.parse(r.created_at);
+    m.date = r.memo_date; m.custName = r.cust_name; m.custAddress = r.cust_address; m.type = r.memo_type;
+    return m;
+  }
+  async function refreshRemote() {
+    if (!session || !navigator.onLine) return;
+    try {
+      var res = await sb('/rest/v1/memos?select=*&order=created_at.desc&limit=200');
+      if (!res.ok) return;
+      var rows = await res.json();
+      rows.forEach(function(r) {
+        var m = rowToMemo(r);
+        var i = memos.findIndex(function(x) { return x.clientId === r.client_id; });
+        if (i >= 0) {
+          var ex = memos[i];
+          if (ex.dirty || ex.filesDirty || !ex.synced) return;
+          if (ex.sent && !m.sent) { m.sent = true; m.sentAt = ex.sentAt; }
+          m.pendingSend = ex.pendingSend && !m.sent; m.sendError = ex.sendError;
+          Object.keys(ex).forEach(function(k) { delete ex[k]; });
+          Object.assign(ex, m);   // update in place so open screens keep working
+        } else memos.push(m);
+      });
+      persistMemos(); updateMemoBadge(); updateHistory();
+    } catch (e) {}
+  }
+
+  var syncing = {};
+  function syncMemo(m) {
+    if (syncing[m.clientId]) return syncing[m.clientId];
+    var p = doSync(m).then(function(r) {
+      delete syncing[m.clientId];
+      persistMemos(); updateMemoBadge(); updateHistory();
+      if (currentMemo === m) renderPreview(m);
+      return r;
+    });
+    syncing[m.clientId] = p;
+    return p;
+  }
+  async function doSync(m) {
+    if (!session) return { ok: false, message: 'Not signed in' };
+    if (!navigator.onLine) return { ok: false, network: true };
+    try {
+      if (m.dirty || !m.synced) {
+        var base = { memo_type: m.type || 'delivery', memo_date: m.date, cust_name: m.custName, cust_address: m.custAddress, data: dataOf(m) };
+        var res;
+        if (m.id) {
+          if (!m.sent) base.email_sent_at = null;
+          res = await sb('/rest/v1/memos?id=eq.' + m.id, { method: 'PATCH', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=representation' }, body: JSON.stringify(base) });
+        } else {
+          base.client_id = m.clientId; base.driver_id = session.user_id;
+          res = await sb('/rest/v1/memos?on_conflict=client_id', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates,return=representation' }, body: JSON.stringify(base) });
+        }
+        var d = await res.json().catch(function() { return null; });
+        if (!res.ok) throw httpErr(res, d);
+        var row = Array.isArray(d) ? d[0] : d;
+        if (!row) throw new Error('The memo could not be saved online (no permission).');
+        m.id = row.id; m.num = row.memo_no; m.synced = true; m.dirty = false; m.syncError = null;
+        persistMemos();
+      }
+      if (m.filesDirty) { await uploadFiles(m); m.filesDirty = false; }
+      return { ok: true };
+    } catch (e) {
+      if (e.network) return { ok: false, network: true };
+      m.syncError = e.message || 'Upload failed';
+      return { ok: false, message: m.syncError };
+    }
+  }
+
+  function dataURLtoBlob(u) {
+    var p = u.split(','), mime = p[0].match(/:(.*?);/)[1], bin = atob(p[1]), arr = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return new Blob([arr], { type: mime });
+  }
+  async function putFile(path, dataUrl) {
+    var blob = dataURLtoBlob(dataUrl);
+    var res = await sb('/storage/v1/object/memo-files/' + path, { method: 'POST', headers: { 'Content-Type': blob.type, 'x-upsert': 'true' }, body: blob });
+    if (!res.ok) { var d = await res.json().catch(function() { return null; }); throw httpErr(res, d); }
+  }
+  function loadLocalImages(m, cb) {
+    loadPhotos(m.clientId, function(ph) { loadPhotos('sig' + m.clientId, function(sg) { cb({ photos: ph, sig: sg[0] }); }); });
+  }
+  async function uploadFiles(m) {
+    var r = memImages[m.clientId] || await new Promise(function(res) { loadLocalImages(m, res); });
+    for (var i = 0; i < r.photos.length; i++) await putFile(m.id + '/slip-' + (i + 1) + '.jpg', r.photos[i]);
+    if (m.hasSignature && r.sig) await putFile(m.id + '/sig.png', r.sig);
+    delete memImages[m.clientId];
+  }
+  async function getFileDataURL(path) {
+    var res = await sb('/storage/v1/object/authenticated/memo-files/' + path);
+    if (!res.ok) return null;
+    var blob = await res.blob();
+    return await new Promise(function(ok) { var fr = new FileReader(); fr.onload = function() { ok(fr.result); }; fr.readAsDataURL(blob); });
+  }
+  async function fetchImages(m) {
+    var photos = [], sig;
+    for (var i = 0; i < (m.photoCount || 0); i++) { var u = await getFileDataURL(m.id + '/slip-' + (i + 1) + '.jpg'); if (u) photos.push(u); }
+    if (m.hasSignature) sig = await getFileDataURL(m.id + '/sig.png');
+    return { photos: photos, sig: sig };
+  }
+  function getImages(m, cb) {
+    var mem = memImages[m.clientId];
+    if (mem) { cb(mem.photos, mem.sig); return; }
+    loadLocalImages(m, function(r) {
+      var complete = r.photos.length >= (m.photoCount || 0) && (!m.hasSignature || r.sig);
+      if (complete || !m.id || !navigator.onLine) { cb(r.photos, r.sig); return; }
+      fetchImages(m).then(function(f) {
+        savePhotos(m.clientId, f.photos); if (f.sig) savePhotos('sig' + m.clientId, [f.sig]);
+        cb(f.photos, f.sig);
+      }).catch(function() { cb(r.photos, r.sig); });
+    });
+  }
+
+  function visibleMemos() {
+    return memos.filter(function(m) { return isAdmin() || (session && m.driverId === session.user_id); })
+      .sort(function(a, b) { return (b.timestamp || 0) - (a.timestamp || 0); });
+  }
+  function updateMemoBadge() {
+    var top = 0;
+    memos.forEach(function(m) { if (m.num && session && m.driverId === session.user_id && m.num > top) top = m.num; });
+    document.getElementById('memoNum').textContent = top ? padNum(top) : '\u2014';
+    document.getElementById('headerSub').textContent = 'Delivery Memo' + (profile && profile.full_name ? ' \u00b7 ' + profile.full_name : '');
+  }
 
   function showTab(name) {
     ['form','preview','history','settings'].forEach(function(t) {
@@ -436,12 +825,40 @@
     document.querySelectorAll('.mat-btn').forEach(function(b) { b.classList.remove('selected'); });
     el.classList.add('selected');
     selectedMat = el.dataset.mat;
+    document.getElementById('otherWrap').style.display = selectedMat === 'Other' ? 'block' : 'none';
   }
 
   function selectTruck(el) {
-    document.querySelectorAll('.truck-btn').forEach(function(b) { b.classList.remove('selected'); });
-    el.classList.add('selected');
     selectedTruck = el.dataset.truck;
+    document.querySelectorAll('.truck-btn').forEach(function(b) { b.classList.toggle('selected', b.dataset.truck === selectedTruck); });
+    try { localStorage.setItem('apexTruck', selectedTruck); } catch (x) {}
+    document.getElementById('subWrap').style.display = selectedTruck === 'Other' ? 'block' : 'none';
+    if (typeof updateSummary === 'function') updateSummary();
+  }
+  function getSub() {
+    if (selectedTruck !== 'Other') return '';
+    var s = document.getElementById('subSel').value;
+    return s === 'Other' ? document.getElementById('subOther').value.trim() : s;
+  }
+  function setSub(v) {
+    var sel = document.getElementById('subSel'), oth = document.getElementById('subOther');
+    var known = ['Target', 'H&R', 'Cobra'];
+    if (!v) { sel.value = ''; oth.value = ''; }
+    else if (known.indexOf(v) > -1) { sel.value = v; oth.value = ''; }
+    else { sel.value = 'Other'; oth.value = v; }
+    oth.style.display = sel.value === 'Other' ? 'block' : 'none';
+  }
+  document.getElementById('subSel').addEventListener('change', function() {
+    document.getElementById('subOther').style.display = this.value === 'Other' ? 'block' : 'none';
+  });
+  function truckText(m) {
+    return truckLabel(m.truck) + (m.truck === 'Other' && m.subhauler ? ' (' + m.subhauler + ')' : '');
+  }
+
+  function truckLabel(t) {
+    if (t === 'Dump') return 'Dump Truck';
+    if (t === 'Other') return 'Other Truck';
+    return 'Truck ' + t;
   }
 
   function fmtDate(d) {
@@ -462,122 +879,482 @@
   }
   function hideBanner(id) { document.getElementById(id).classList.remove('show'); }
 
+
+  // ---- Hourly rental ----
+  var memoType = 'delivery';
+  function isRental(m) { return m.type === 'rental'; }
+  function memoTitle(m) { return isRental(m) ? 'Hourly Rental Memo' : 'Delivery Memo'; }
+  function toMins(t) { if (!t) return null; var p = t.split(':'); return parseInt(p[0]) * 60 + parseInt(p[1]); }
+  function rentalMinutes(f, t) { var a = toMins(f), b = toMins(t); if (a == null || b == null) return 0; var d = b - a; if (d < 0) d += 1440; return d; }
+  function fmtDuration(mins) { if (!mins) return '0 min'; var h = Math.floor(mins / 60), r = mins % 60; return (h ? h + ' h' : '') + (h && r ? ' ' : '') + (r ? r + ' min' : ''); }
+  function fmtTime(t) { var m = toMins(t); if (m == null) return '—'; var h = Math.floor(m / 60), mm = m % 60; return ((h % 12) || 12) + ':' + ('0' + mm).slice(-2) + ' ' + (h < 12 ? 'AM' : 'PM'); }
+  function setNow(id) {
+    var d = new Date();
+    document.getElementById(id).value = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    updateRental();
+  }
+  function updateRental() {
+    var f = document.getElementById('rFrom').value, t = document.getElementById('rTo').value;
+    var box = document.getElementById('rentalTotal');
+    if (!f || !t) { box.innerHTML = '<div class="t-note">Enter the start and end times.</div>'; return; }
+    var mins = rentalMinutes(f, t);
+    if (!mins) { box.innerHTML = '<div class="t-note">The start and end times are the same.</div>'; return; }
+    box.innerHTML = '<div class="t-row grand"><span>Total time</span><span>' + fmtDuration(mins) + '</span></div>'
+      + '<div class="t-note">' + (mins / 60).toFixed(2) + ' hours' + (toMins(t) < toMins(f) ? ' (ends the next day)' : '') + '</div>';
+  }
+  function applyType(t) {
+    memoType = t;
+    document.getElementById('panel-form').classList.toggle('mode-rental', t === 'rental');
+    Array.prototype.forEach.call(document.querySelectorAll('.seg-btn'), function(b) { b.classList.toggle('active', b.dataset.type === t); });
+    document.getElementById('addrLabel').textContent = t === 'rental' ? 'Job site address' : 'Delivery address';
+    document.getElementById('sigTitle').innerHTML = t === 'rental' ? 'Customer signature' : 'Received material &mdash; customer signature';
+    updateRental();
+  }
+  function setType(t) { if (editingNum != null) return; applyType(t); }
+  updateRental();
+
+  // ---- Material label and auto summary ----
+  var MATERIALS = ['3/4 Clear Crush', 'Roadbase', 'Sand', 'Topsoil', 'Other'];
+  function itemList(m) {
+    var first = { material: m.material, materialOther: m.materialOther, recycled: m.recycled, qty: m.qty, unit: m.unit };
+    return [first].concat(m.extra || []);
+  }
+  function itemLabel(it) {
+    var s = (it.material === 'Other' && it.materialOther) ? 'Other: ' + it.materialOther : it.material;
+    return it.recycled ? s + ' (Recycled)' : s;
+  }
+  function itemQtyText(it) { return it.qty != null ? it.qty + ' ' + plural(it.unit || 'Load', it.qty) : ''; }
+  function materialLabel(m) {
+    if (isRental(m)) return m.material;
+    return itemList(m).map(itemLabel).join(', ');
+  }
+  // ---- Extra material cards ----
+  function addExtraItem(d) {
+    d = d || {};
+    var box = document.getElementById('extraItems');
+    var card = document.createElement('div');
+    card.className = 'extra-card';
+    var opts = MATERIALS.map(function(x) { return '<option value="' + x + '"' + (d.material === x ? ' selected' : '') + '>' + x + '</option>'; }).join('');
+    var units = ['Load', 'Small load (12 t)', 'Big load (18 t)', 'Tonne', 'Yard'].map(function(x) { return '<option' + (d.unit === x ? ' selected' : '') + '>' + x + '</option>'; }).join('');
+    card.innerHTML = '<div class="xhead"><span class="xtitle"></span><button type="button" class="xrm">Remove</button></div>'
+      + '<select class="xmat">' + opts + '</select>'
+      + '<input type="text" class="xother" placeholder="What material is it?" style="margin-top:8px;display:' + (d.material === 'Other' ? 'block' : 'none') + ';" />'
+      + '<label class="check-row" style="margin-top:8px;"><input type="checkbox" class="xrec" /> Recycled material</label>'
+      + '<div class="xrow"><input type="text" class="xqty" inputmode="decimal" placeholder="Quantity" /><select class="xunit">' + units + '</select></div>';
+    card.querySelector('.xother').value = d.materialOther || '';
+    card.querySelector('.xrec').checked = !!d.recycled;
+    card.querySelector('.xqty').value = d.qty != null ? d.qty : 1;
+    card.querySelector('.xmat').addEventListener('change', function() {
+      card.querySelector('.xother').style.display = this.value === 'Other' ? 'block' : 'none';
+    });
+    card.querySelector('.xrm').addEventListener('click', function() { card.remove(); renumberExtras(); updateSummary(); });
+    box.appendChild(card);
+    renumberExtras();
+    updateSummary();
+  }
+  function renumberExtras() {
+    document.querySelectorAll('#extraItems .extra-card').forEach(function(c, i) { c.querySelector('.xtitle').textContent = 'Material ' + (i + 2); });
+  }
+  function readExtras() {
+    return Array.prototype.map.call(document.querySelectorAll('#extraItems .extra-card'), function(c) {
+      var mat = c.querySelector('.xmat').value;
+      return { material: mat, materialOther: mat === 'Other' ? c.querySelector('.xother').value.trim() : undefined,
+               recycled: c.querySelector('.xrec').checked, qty: num(c.querySelector('.xqty').value), unit: c.querySelector('.xunit').value };
+    });
+  }
+  function clearExtras() { document.getElementById('extraItems').innerHTML = ''; }
+  function buildSummary(m) {
+    var parts = [], first = '';
+    if (isRental(m)) {
+      first = 'Hourly rental';
+      if (m.rentalFrom && m.rentalTo) first += ' from ' + fmtTime(m.rentalFrom) + ' to ' + fmtTime(m.rentalTo) + ' (' + fmtDuration(m.rentalMins) + ')';
+      if (m.custName) first += ' for ' + m.custName;
+      if (m.custAddress) first += ' at ' + m.custAddress;
+    } else {
+      var bits = itemList(m).filter(function(it) { return it.qty > 0; }).map(function(it) {
+        return itemQtyText(it) + ' of ' + ((it.material === 'Other' && it.materialOther) ? it.materialOther + (it.recycled ? ' (Recycled)' : '') : itemLabel(it));
+      });
+      first = bits.length > 1 ? bits.slice(0, -1).join(', ') + ' and ' + bits[bits.length - 1] : (bits[0] || materialLabel(m));
+      if (m.custName) first += ' for ' + m.custName;
+      if (m.custAddress) first += ', delivered to ' + m.custAddress;
+    }
+    parts.push(first);
+    parts.push(truckText(m));
+    if (m.payType) parts.push(m.payType);
+    if (!isRental(m) && m.deliveryOnly) parts.push('Delivery only');
+    if (!isRental(m) && m.waitMin > 0) parts.push('Wait time ' + m.waitMin + ' min');
+    return parts.join(' · ');
+  }
+  function formDraft() {
+    var v = function(id) { return document.getElementById(id).value.trim(); };
+    var rental = memoType === 'rental';
+    return {
+      type: memoType, custName: v('custName'), custAddress: v('custAddress'),
+      material: rental ? 'Hourly rental' : selectedMat, materialOther: v('otherMat'),
+      qty: rental ? null : num(v('qty')), unit: v('unit'), extra: rental ? [] : readExtras(), truck: selectedTruck, subhauler: getSub(), payType: v('payType'),
+      deliveryOnly: document.getElementById('delivChk').checked, recycled: document.getElementById('recycleChk').checked, waitMin: parseInt(v('waitMin')) || 0,
+      rentalFrom: v('rFrom'), rentalTo: v('rTo'), rentalMins: rentalMinutes(v('rFrom'), v('rTo'))
+    };
+  }
+  function updateSummary() { document.getElementById('summaryBox').textContent = buildSummary(formDraft()); }
+  document.getElementById('panel-form').addEventListener('input', function() { updateSummary(); });
+  document.getElementById('panel-form').addEventListener('change', function() { updateSummary(); });
+  document.getElementById('panel-form').addEventListener('click', function() { setTimeout(updateSummary, 0); });
+
+  // ---- Helpers: numbers, money, memo rows ----
+  function padNum(n) { return String(n).padStart(4, '0'); }
+  function memoRef(m) { return m.num ? padNum(m.num) : 'NEW'; }
+  function num(v) { var n = parseFloat(String(v == null ? '' : v).replace(/[$,\s]/g, '')); return isNaN(n) ? null : n; }
+  var UNIT_PLURAL = { 'Load': 'Loads', 'Small load (12 t)': 'Small loads (12 t)', 'Big load (18 t)': 'Big loads (18 t)', 'Tonne': 'Tonnes', 'Yard': 'Yards' };
+  function plural(unit, q) { if (q === 1) return unit; return UNIT_PLURAL[unit] || unit; }
+  function detailRows(m, withEmail) {
+    var rental = isRental(m);
+    var r = [['Date', fmtDate(m.date)], ['To', m.custName], [rental ? 'Job site' : 'Address', m.custAddress]];
+    if (m.custPhone) r.push(['Phone', m.custPhone]);
+    if (withEmail && m.custEmail) r.push(['Email', m.custEmail]);
+    if (rental) {
+      r.push(['Service', 'Hourly rental']);
+      r.push(['Start time', fmtTime(m.rentalFrom)]);
+      r.push(['End time', fmtTime(m.rentalTo)]);
+      r.push(['Total time', fmtDuration(m.rentalMins) + ' (' + (m.rentalMins / 60).toFixed(2) + ' hrs)']);
+    } else {
+      if (m.extra && m.extra.length) {
+        itemList(m).forEach(function(it, i) { r.push(['Material ' + (i + 1), itemLabel(it) + ' \u2013 ' + itemQtyText(it)]); });
+      } else {
+        r.push(['Material', materialLabel(m)]);
+        if (m.qty != null) r.push(['Quantity', m.qty + ' ' + plural(m.unit || 'Load', m.qty)]);
+      }
+    }
+    r.push(['Truck', truckText(m)]);
+    if (m.driver) r.push(['Driver', m.driver]);
+    r.push(['Payment', m.payType]);
+    if (!rental) {
+      if (m.deliveryOnly) r.push(['Delivery only', 'Yes']);
+      if (m.waitMin > 0) r.push(['Wait time', m.waitMin + ' min']);
+    }
+    return r;
+  }
+
+  // ---- Form: totals, delivery charge, wait timer ----
+  pickTruck(selectedTruck);
+  updateSummary();
+
+  // ---- Form: reset, edit ----
+  function pickMat(name) {
+    if (name === 'Gravel') name = '3/4 Clear Crush';
+    var el = document.querySelector('.mat-btn[data-mat="' + name + '"]');
+    if (el) selectMat(el);
+  }
+  function pickTruck(t) {
+    var el = document.querySelector('.truck-btn[data-truck="' + t + '"]');
+    if (el) selectTruck(el);
+  }
+  function resetForm() {
+    ['custName','custAddress','custPhone','custEmail','notes','waitMin'].forEach(function(id) { document.getElementById(id).value = ''; });
+    clearExtras();
+    document.getElementById('otherMat').value = '';
+    document.getElementById('qty').value = '1';
+    document.getElementById('unit').value = 'Load';
+    setSub('');
+    document.getElementById('rFrom').value = '';
+    document.getElementById('rTo').value = '';
+    updateRental();
+    document.getElementById('typeSeg').style.display = '';
+    document.getElementById('payType').selectedIndex = 0;
+    document.getElementById('delivChk').checked = false;
+    document.getElementById('recycleChk').checked = false;
+    document.getElementById('delivDate').value = localDate();
+    pickMat('3/4 Clear Crush');
+    clearPendingPhotos();
+    clearSignature();
+    editingNum = null;
+    document.getElementById('editBanner').classList.remove('show');
+    document.getElementById('submitLabel').textContent = 'Save & Preview Memo';
+    updateSummary();
+    document.getElementById('suggestList').classList.remove('show');
+  }
+  function populateForm(m) {
+    document.getElementById('custName').value = m.custName || '';
+    document.getElementById('custAddress').value = m.custAddress || '';
+    document.getElementById('custPhone').value = m.custPhone || '';
+    document.getElementById('custEmail').value = m.custEmail || '';
+    document.getElementById('notes').value = m.notes || '';
+    document.getElementById('delivDate').value = m.date;
+    document.getElementById('payType').value = m.payType;
+    applyType(m.type || 'delivery');
+    document.getElementById('rFrom').value = m.rentalFrom || '';
+    document.getElementById('rTo').value = m.rentalTo || '';
+    updateRental();
+    document.getElementById('qty').value = m.qty != null ? m.qty : 1;
+    document.getElementById('unit').value = m.unit || 'Load';
+    pickTruck(m.truck); setSub(m.subhauler || '');
+    document.getElementById('delivChk').checked = !!m.deliveryOnly;
+    document.getElementById('recycleChk').checked = !!m.recycled;
+    document.getElementById('waitMin').value = m.waitMin > 0 ? m.waitMin : '';
+    pickMat(m.material); pickTruck(m.truck);
+    document.getElementById('otherMat').value = m.materialOther || '';
+    clearExtras();
+    (m.extra || []).forEach(function(it) { addExtraItem(it); });
+    updateSummary();
+    clearPendingPhotos();
+    clearSignature();
+    getImages(m, function(list, sg) {
+      pendingPhotos = list.slice(); renderPending();
+      var s = sg ? [sg] : [];
+      if (!m.hasSignature || !s.length) return;
+      var img = new Image();
+      img.onload = function() {
+        var c = document.getElementById('sigCanvas'), ctx = c.getContext('2d');
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        sigDrawn = true;
+        document.getElementById('sigHint').textContent = 'Signed';
+      };
+      img.src = s[0];
+    });
+  }
+  function editCurrent() {
+    if (!currentMemo) return;
+    editingNum = currentMemo.clientId;
+    populateForm(currentMemo);
+    document.getElementById('editMsg').textContent = 'Editing memo #' + memoRef(currentMemo) + '. Saving keeps the same number.';
+    document.getElementById('editBanner').classList.add('show');
+    document.getElementById('submitLabel').textContent = 'Save changes';
+    document.getElementById('typeSeg').style.display = 'none';
+    showTab('form');
+  }
+  function cancelEdit() { resetForm(); }
+
   function submitMemo() {
     hideBanner('formErrorBanner');
+    if (!session || !profile) { showLogin('Please sign in.'); return; }
     var custName = document.getElementById('custName').value.trim();
     var custAddress = document.getElementById('custAddress').value.trim();
     var notes = document.getElementById('notes').value.trim();
     var delivDate = document.getElementById('delivDate').value;
-    if (!custName || !custAddress || !notes || !delivDate) {
-      showBanner('formErrorBanner', 'Please fill in all required fields (marked *).', 0);
+    var rental = memoType === 'rental';
+    var qty = rental ? null : num(document.getElementById('qty').value);
+    var rFrom = document.getElementById('rFrom').value, rTo = document.getElementById('rTo').value;
+    var rMins = rentalMinutes(rFrom, rTo);
+    var otherMat = document.getElementById('otherMat').value.trim();
+    var needOther = !rental && selectedMat === 'Other' && !otherMat;
+    var needSub = selectedTruck === 'Other' && !getSub();
+    var extras = rental ? [] : readExtras();
+    var extraBad = extras.some(function(it) { return !(it.qty > 0) || (it.material === 'Other' && !it.materialOther); });
+    var bad = !custName || !custAddress || !delivDate || needOther || extraBad || needSub || (rental ? !(rMins > 0) : !(qty > 0));
+    if (bad) {
+      showBanner('formErrorBanner', rental ? 'Please fill in the customer, job site address, date, and the start and end times.' : (needSub ? 'Please choose which subhauler did this load.' : extraBad ? 'Each extra material needs a quantity above 0, and a description if it is Other.' : needOther ? 'Please say what the Other material is.' : 'Please fill in all required fields (marked *). Quantity must be more than 0.'), 0);
       window.scrollTo(0, 0);
       return;
     }
-    currentMemo = {
-      num: memoCounter,
+    var fields = {
       date: delivDate,
       custName: custName,
       custAddress: custAddress,
       custPhone: document.getElementById('custPhone').value.trim(),
       custEmail: document.getElementById('custEmail').value.trim(),
-      material: selectedMat,
+      type: memoType,
+      material: rental ? 'Hourly rental' : selectedMat,
+      materialOther: (!rental && selectedMat === 'Other') ? otherMat : undefined,
       truck: selectedTruck,
+      subhauler: selectedTruck === 'Other' ? getSub() : undefined,
       payType: document.getElementById('payType').value,
-      price: document.getElementById('price').value.trim() || '—',
+      qty: rental ? undefined : qty,
+      unit: rental ? undefined : document.getElementById('unit').value,
+      deliveryOnly: !rental && document.getElementById('delivChk').checked,
+      recycled: !rental && document.getElementById('recycleChk').checked,
+      extra: extras,
+      waitMin: rental ? 0 : (parseInt(document.getElementById('waitMin').value) || 0),
+      rentalFrom: rental ? rFrom : undefined,
+      rentalTo: rental ? rTo : undefined,
+      rentalMins: rental ? rMins : undefined,
       notes: notes,
-      sent: false,
-      timestamp: Date.now()
+      photoCount: rental ? 0 : pendingPhotos.length,
+      hasSignature: sigDrawn
     };
-    memos.unshift(currentMemo);
-    localStorage.setItem('apexMemos', JSON.stringify(memos));
-    memoCounter++;
-    localStorage.setItem('apexMemoCounter', String(memoCounter));
-    document.getElementById('memoNum').textContent = memoCounter;
-    document.getElementById('memoStartInput').value = memoCounter;
-    renderPreview(currentMemo);
+    var m;
+    if (editingNum != null) {
+      m = memos.filter(function(x) { return x.clientId === editingNum; })[0];
+      Object.assign(m, fields, { sent: false, sentAt: undefined, pendingSend: false, sendError: null, syncError: null, dirty: true, filesDirty: true });
+    } else {
+      m = Object.assign({
+        clientId: uuid(), driverId: session.user_id, driver: profile.full_name,
+        timestamp: Date.now(), sent: false, synced: false, dirty: true, filesDirty: true
+      }, fields);
+      memos.unshift(m);
+    }
+    m.summary = buildSummary(m);
+    currentMemo = m;
+    persistMemos();
+    var sigData = sigDrawn ? document.getElementById('sigCanvas').toDataURL('image/png') : undefined;
+    memImages[m.clientId] = { photos: rental ? [] : pendingPhotos.slice(), sig: sigData };
+    savePhotos(m.clientId, memImages[m.clientId].photos);
+    savePhotos('sig' + m.clientId, sigData ? [sigData] : []);
+    resetForm();
+    updateMemoBadge();
+    renderPreview(m);
     updateHistory();
-    showBanner('formSuccessBanner', 'Memo saved! Review and send it below.', 3500);
+    showBanner('formSuccessBanner', navigator.onLine ? 'Memo saved! Review and send it below.' : 'Saved on this phone. It uploads when you have signal.', 3500);
     showTab('preview');
+    syncMemo(m);
   }
 
   function renderPreview(m) {
-    document.getElementById('pNum').textContent = '#' + m.num;
-    document.getElementById('pDate').textContent = fmtDate(m.date);
-    document.getElementById('pCust').textContent = m.custName;
-    document.getElementById('pAddr').textContent = m.custAddress;
-    document.getElementById('pPhone').textContent = m.custPhone || '—';
-    document.getElementById('pEmail').textContent = m.custEmail || '—';
-    document.getElementById('pMat').textContent = m.material;
-    document.getElementById('pTruck').textContent = 'Truck ' + m.truck;
-    document.getElementById('pPay').textContent = m.payType;
-    document.getElementById('pPrice').textContent = m.price;
-    document.getElementById('pNotes').textContent = m.notes;
+    document.getElementById('pNum').textContent = m.num ? '#' + padNum(m.num) : 'Saving...';
+    document.getElementById('pTitle').textContent = memoTitle(m).toUpperCase();
+    var box = document.getElementById('pRows');
+    box.innerHTML = '';
+    function addRow(parent, label, value, cls) {
+      var d = document.createElement('div'); d.className = 'preview-row' + (cls ? ' ' + cls : '');
+      var k = document.createElement('span'); k.className = 'preview-key'; k.textContent = label;
+      var v = document.createElement('span'); v.className = 'preview-val';
+      if (label === 'Material' || label === 'Service') { var t = document.createElement('span'); t.className = 'material-tag'; t.textContent = value; v.appendChild(t); }
+      else v.textContent = value;
+      d.appendChild(k); d.appendChild(v); parent.appendChild(d);
+    }
+    detailRows(m, true).forEach(function(r) { addRow(box, r[0], r[1]); });
+    var nb = document.getElementById('pNotes');
+    nb.innerHTML = '';
+    document.getElementById('pNotesLabel').textContent = m.summary ? 'Summary' : 'Notes';
+    if (m.summary) { var sp = document.createElement('div'); sp.textContent = m.summary; nb.appendChild(sp); }
+    if (m.notes) {
+      if (m.summary) { var hd = document.createElement('div'); hd.className = 'notes-sub'; hd.textContent = 'Notes'; nb.appendChild(hd); }
+      var nt = document.createElement('div'); nt.textContent = m.notes; nb.appendChild(nt);
+    }
+    document.getElementById('pNotesBlock').style.display = (m.summary || m.notes) ? '' : 'none';
+    document.getElementById('pSigLabel').textContent = isRental(m) ? 'Customer signature' : 'Received material \u2014 signature';
     document.getElementById('previewEmpty').style.display = 'none';
     document.getElementById('previewContent').style.display = 'block';
     hideBanner('sentBanner');
     hideBanner('sendErrBanner');
+    hideBanner('pendingBanner');
     document.getElementById('sendingRow').classList.remove('show');
     document.getElementById('sendBtn').disabled = false;
     if (m.sent) showBanner('sentBanner', 'Already sent to ' + m.custEmail, 0);
+    else if (m.pendingSend) showBanner('pendingBanner', null, 0);
+    else if (m.sendError) showBanner('sendErrBanner', 'Failed: ' + m.sendError, 0);
+    document.getElementById('pSigBlock').style.display = 'none';
+    var pg = document.getElementById('pPhotos');
+    pg.innerHTML = '';
+    document.getElementById('pPhotosBlock').style.display = 'none';
+    getImages(m, function(list, sg) {
+      if (currentMemo !== m) return;
+      if (sg && m.hasSignature) {
+        document.getElementById('pSig').src = sg;
+        document.getElementById('pSigBlock').style.display = 'block';
+      }
+      if (!list.length) return;
+      pg.innerHTML = '';
+      document.getElementById('pPhotosBlock').style.display = 'block';
+      list.forEach(function(src) {
+        var d = document.createElement('div'); d.className = 'photo-thumb';
+        var i = document.createElement('img'); i.src = src; d.appendChild(i); pg.appendChild(d);
+      });
+    });
+  }
+
+  function deliverEmail(m, cb) {
+    getImages(m, function(photos, sig) {
+      var attachments = photos.map(function(src, i) {
+        return { filename: 'Material-Slip-' + (i + 1) + '.jpg', content: src.split(',')[1] };
+      });
+      if (sig) attachments.push({ filename: 'Signature.png', content: sig.split(',')[1], content_id: 'signature' });
+      var payload = {
+        memo_id: m.id, to: m.custEmail,
+        subject: memoTitle(m) + ' #' + memoRef(m) + ' \u2014 Apex Slinger Ltd.',
+        html: buildEmail(m), attachments: attachments
+      };
+      sb('/functions/v1/send-memo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+      .then(function(res) { return res.json().catch(function() { return {}; }).then(function(d) { return { ok: res.ok && d.ok, d: d }; }); })
+      .then(function(r) {
+        if (r.ok) {
+          sb('/rest/v1/memos?id=eq.' + m.id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email_sent_at: new Date().toISOString() }) }).catch(function() {});
+          cb({ ok: true });
+        } else cb({ ok: false, message: (r.d && (r.d.error || r.d.message)) || 'Could not send' });
+      })
+      .catch(function(e) { cb({ ok: false, network: !!e.network, message: e.network ? 'Network error' : (e.message || 'Could not send') }); });
+    });
+  }
+
+  function markSent(m) {
+    m.sent = true; m.sentAt = Date.now(); m.pendingSend = false; m.sendError = null;
+    persistMemos(); updateHistory();
+    if (currentMemo === m) renderPreview(m);
+  }
+  function queueMemo(m) {
+    m.pendingSend = true; m.sendError = null;
+    persistMemos(); updateHistory();
+    document.getElementById('sendingRow').classList.remove('show');
+    if (currentMemo === m) renderPreview(m);
   }
 
   function sendMemo() {
     if (!currentMemo) return;
-    var apiKey = localStorage.getItem('apexResendKey');
-    if (!apiKey) {
-      alert('Please add your Resend API key in Settings first.');
-      showTab('settings');
+    var m = currentMemo;
+    if (!m.custEmail) {
+      alert('No customer email on this memo. Tap Edit and add one.');
       return;
     }
-    if (!currentMemo.custEmail) {
-      alert('No customer email on this memo. Please edit and add one.');
-      showTab('form');
-      return;
-    }
-    var fromEmail = localStorage.getItem('apexFromEmail') || 'info@apexslinger.ca';
-    var fromName = localStorage.getItem('apexFromName') || 'Apex Slinger Ltd.';
     var sendBtn = document.getElementById('sendBtn');
     sendBtn.disabled = true;
-    hideBanner('sentBanner');
-    hideBanner('sendErrBanner');
+    hideBanner('sentBanner'); hideBanner('sendErrBanner'); hideBanner('pendingBanner');
+    if (!navigator.onLine) { queueMemo(m); return; }
     document.getElementById('sendingRow').classList.add('show');
-
-    fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        'Authorization': 'Bearer ' + apiKey,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        from: fromName + ' <' + fromEmail + '>',
-        to: [currentMemo.custEmail],
-        subject: 'Delivery Memo #' + currentMemo.num + ' \u2014 Apex Slinger Ltd.',
-        html: buildEmail(currentMemo)
-      })
-    })
-    .then(function(res) { return res.json().then(function(d) { return {ok: res.ok, data: d}; }); })
-    .then(function(r) {
-      document.getElementById('sendingRow').classList.remove('show');
-      if (r.ok && r.data.id) {
-        currentMemo.sent = true;
-        currentMemo.sentAt = Date.now();
-        localStorage.setItem('apexMemos', JSON.stringify(memos));
-        updateHistory();
-        showBanner('sentBanner', 'Email sent to ' + currentMemo.custEmail, 0);
-      } else {
-        var msg = (r.data && (r.data.message || r.data.name)) || 'Unknown error';
-        showBanner('sendErrBanner', 'Failed: ' + msg, 0);
-        sendBtn.disabled = false;
+    syncMemo(m).then(function(s) {
+      sendBtn.disabled = true;
+      document.getElementById('sendingRow').classList.add('show');
+      if (!s.ok) {
+        document.getElementById('sendingRow').classList.remove('show');
+        if (s.network) { queueMemo(m); return; }
+        m.sendError = 'Could not save the memo online: ' + s.message; persistMemos(); updateHistory();
+        if (currentMemo === m) renderPreview(m);
+        return;
       }
-    })
-    .catch(function(err) {
-      document.getElementById('sendingRow').classList.remove('show');
-      showBanner('sendErrBanner', 'Network error \u2014 check your internet connection.', 0);
-      sendBtn.disabled = false;
+      deliverEmail(m, function(r) {
+        document.getElementById('sendingRow').classList.remove('show');
+        if (r.ok) { markSent(m); return; }
+        if (r.network) { queueMemo(m); return; }
+        m.sendError = r.message; persistMemos(); updateHistory();
+        if (currentMemo === m) renderPreview(m);
+      });
     });
   }
 
+  var flushing = false;
+  function canSync(m) { return session && (m.driverId === session.user_id || isAdmin()); }
+  function flushPending() {
+    if (flushing || !session || !navigator.onLine) return;
+    var todo = memos.filter(function(m) {
+      return canSync(m) && (!m.synced || m.dirty || m.filesDirty || (m.pendingSend && !m.sent && m.custEmail));
+    });
+    if (!todo.length) return;
+    flushing = true;
+    (function next(i) {
+      if (i >= todo.length) { flushing = false; return; }
+      var m = todo[i];
+      syncMemo(m).then(function(s) {
+        if (!s.ok) { if (s.network) { flushing = false; return; } next(i + 1); return; }
+        if (m.pendingSend && !m.sent && m.custEmail) {
+          deliverEmail(m, function(r) {
+            if (r.ok) markSent(m);
+            else if (r.network) { flushing = false; return; }
+            else { m.pendingSend = false; m.sendError = r.message; persistMemos(); updateHistory(); if (currentMemo === m) renderPreview(m); }
+            next(i + 1);
+          });
+        } else next(i + 1);
+      });
+    })(0);
+  }
+  window.addEventListener('online', function() { flushPending(); refreshRemote(); });
+  setInterval(flushPending, 60000);
+  setTimeout(flushPending, 1500);
+
   function buildEmail(m) {
+    var rowsHtml = detailRows(m, false).map(function(r) {
+      var v = (r[0] === 'Material' || r[0] === 'Service')
+        ? '<span style="background:#fef5f4;color:#C0392B;border:1px solid rgba(192,57,43,0.2);border-radius:20px;padding:2px 10px;font-size:12px;font-weight:700;">' + escHtml(r[1]) + '</span>'
+        : (r[0] === 'To' ? '<strong>' + escHtml(r[1]) + '</strong>' : escHtml(r[1]));
+      return row(r[0], v);
+    }).join('');
     return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>'
       + '<body style="margin:0;padding:0;background:#f2f2f7;font-family:Arial,Helvetica,sans-serif;">'
       + '<table width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px;"><tr><td align="center">'
@@ -586,22 +1363,20 @@
       + '<table width="100%" cellpadding="0" cellspacing="0"><tr>'
       + '<td><div style="font-size:17px;font-weight:700;color:#fff;">APEX SLINGER LTD.</div>'
       + '<div style="font-size:11px;color:rgba(255,255,255,0.75);margin-top:2px;">14050\u201366A Ave, Surrey BC V3W 6M4 \u00b7 778-990-4000</div></td>'
-      + '<td align="right"><div style="font-size:10px;color:rgba(255,255,255,0.7);margin-bottom:2px;">DELIVERY MEMO</div>'
-      + '<div style="font-size:22px;font-weight:700;color:#fff;">#' + m.num + '</div></td>'
+      + '<td align="right"><div style="font-size:10px;color:rgba(255,255,255,0.7);margin-bottom:2px;">' + escHtml(memoTitle(m).toUpperCase()) + '</div>'
+      + '<div style="font-size:22px;font-weight:700;color:#fff;">#' + escHtml(memoRef(m)) + '</div></td>'
       + '</tr></table></td></tr>'
       + '<tr><td style="padding:18px 20px;">'
       + '<table width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;color:#1c1c1e;">'
-      + row('Date', fmtDate(m.date))
-      + row('To', '<strong>' + m.custName + '</strong>')
-      + row('Address', m.custAddress)
-      + (m.custPhone ? row('Phone', m.custPhone) : '')
-      + row('Material', '<span style="background:#fef5f4;color:#C0392B;border:1px solid rgba(192,57,43,0.2);border-radius:20px;padding:2px 10px;font-size:12px;font-weight:700;">' + m.material + '</span>')
-      + row('Truck', 'Truck ' + m.truck)
-      + row('Payment', m.payType)
-      + row('Price', m.price)
+      + rowsHtml
       + '</table>'
-      + '<div style="margin-top:14px;"><div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:#8e8e93;margin-bottom:6px;">Notes</div>'
-      + '<div style="background:#f2f2f7;border-radius:8px;padding:10px 12px;font-size:14px;line-height:1.6;white-space:pre-wrap;">' + m.notes + '</div></div>'
+      + ((m.summary || m.notes) ? '<div style="margin-top:14px;"><div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:#8e8e93;margin-bottom:6px;">' + (m.summary ? 'Summary' : 'Notes') + '</div>'
+      + '<div style="background:#f2f2f7;border-radius:8px;padding:10px 12px;font-size:14px;line-height:1.6;white-space:pre-wrap;">'
+      + (m.summary ? escHtml(m.summary) : '')
+      + (m.summary && m.notes ? '<div style="margin-top:10px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:#8e8e93;">Notes</div>' : '')
+      + (m.notes ? escHtml(m.notes) : '')
+      + '</div></div>' : '')
+      + (m.hasSignature ? '<div style="margin-top:14px;"><div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:#8e8e93;margin-bottom:6px;">' + (isRental(m) ? 'Customer signature' : 'Received material &mdash; signature') + '</div><img src="cid:signature" alt="Customer signature" style="height:70px;max-width:100%;border:1px solid #e5e5ea;border-radius:6px;padding:4px;background:#fff;" /></div>' : '')
       + '</td></tr>'
       + '<tr><td style="background:#f8f8f8;padding:14px 20px;border-top:1px solid #e5e5ea;">'
       + '<p style="margin:0 0 6px;font-size:11px;color:#999;line-height:1.6;">Apex Slinger Ltd. is not responsible for damages while working on this project. Material will be delivered to the curb. Customers assume full responsibility for damages to equipment and/or property including cracked or broken curbs, gutters, sidewalks or underground utilities as a result of customer specified access. Any wait time or clean up will incur an extra charge.</p>'
@@ -612,146 +1387,285 @@
   }
 
   function row(label, val) {
-    return '<tr><td style="padding:6px 0;border-bottom:1px solid #f2f2f7;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:#8e8e93;width:90px;vertical-align:middle;">' + label + '</td>'
+    return '<tr><td style="padding:6px 0;border-bottom:1px solid #f2f2f7;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:#8e8e93;width:120px;vertical-align:middle;">' + label + '</td>'
       + '<td style="padding:6px 0;border-bottom:1px solid #f2f2f7;vertical-align:middle;">' + val + '</td></tr>';
   }
 
   function updateHistory() {
     var list = document.getElementById('historyList');
     var empty = document.getElementById('historyEmpty');
-    if (!memos.length) { empty.style.display = 'block'; list.innerHTML = ''; return; }
+    var n = unsyncedMine().length;
+    document.getElementById('syncStatus').textContent = n ? (n + ' memo(s) waiting to upload. They upload automatically when you have signal.') : 'All memos are saved online.';
+    var vis = visibleMemos();
+    if (!vis.length) { empty.style.display = 'block'; list.innerHTML = ''; return; }
     empty.style.display = 'none';
-    list.innerHTML = memos.map(function(m, i) {
-      return '<div class="history-item" onclick="viewMemo(' + i + ')">'
-        + '<div class="h-top"><span class="h-name">' + m.custName + '</span><span class="h-date">' + fmtDate(m.date) + '</span></div>'
-        + '<div class="h-detail">Memo #' + m.num + ' &middot; ' + m.material + ' &middot; Truck ' + m.truck + '</div>'
-        + (m.sent ? '<div class="h-sent"><svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>Sent to ' + m.custEmail + '</div>' : '')
+    list.innerHTML = vis.map(function(m) {
+      var status = '';
+      if (m.sent) status = '<div class="h-sent"><svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>Sent to ' + escHtml(m.custEmail) + '</div>';
+      else if (m.pendingSend) status = '<div class="h-pending">Waiting for signal. Will send automatically.</div>';
+      else if (m.sendError) status = '<div class="h-error">Send failed: ' + escHtml(m.sendError) + '</div>';
+      else if (!m.synced || m.dirty || m.filesDirty) status = '<div class="h-pending">Not uploaded yet. Uploads automatically.</div>';
+      return '<div class="history-item" onclick="viewMemo(\'' + escHtml(m.clientId) + '\')">'
+        + '<div class="h-top"><span class="h-name">' + escHtml(m.custName) + '</span><span class="h-date">' + fmtDate(m.date) + '</span></div>'
+        + '<div class="h-detail">Memo #' + escHtml(m.num ? padNum(m.num) : 'pending') + ' &middot; ' + escHtml(isRental(m) ? 'Hourly rental, ' + (m.rentalMins / 60).toFixed(2) + ' hrs' : materialLabel(m)) + ' &middot; ' + truckText(m) + (isAdmin() && m.driver ? ' &middot; ' + escHtml(m.driver) : '') + '</div>'
+        + status
         + '</div>';
     }).join('');
   }
 
-  function viewMemo(i) {
-    currentMemo = memos[i];
-    renderPreview(currentMemo);
+  function viewMemo(key) {
+    var m = memos.filter(function(x) { return x.clientId === key; })[0];
+    if (!m) return;
+    currentMemo = m;
+    renderPreview(m);
     showTab('preview');
   }
-
-  function saveApiKey() {
-    var key = document.getElementById('apiKeyInput').value.trim();
-    if (!key || !key.startsWith('re_')) { alert('Please enter a valid Resend API key (must start with re_)'); return; }
-    localStorage.setItem('apexResendKey', key);
-    document.getElementById('keyStatus').textContent = '✓ API key saved';
-    document.getElementById('keyStatus').className = 'key-status set';
-    alert('API key saved! You\'re ready to send emails.');
-  }
-
-  function saveSettings() {
-    localStorage.setItem('apexFromEmail', document.getElementById('fromEmail').value.trim());
-    localStorage.setItem('apexFromName', document.getElementById('fromName').value.trim());
-    alert('Sender details saved!');
-  }
-
 
   function sharePDF() {
     if (!currentMemo) return;
     var m = currentMemo;
-    var doc = new window.jspdf.jsPDF({ unit: 'pt', format: 'letter' });
-    var W = doc.internal.pageSize.getWidth();
-    var margin = 48;
-    var y = 0;
+    getImages(m, function(photos, sg) { buildPDF(m, photos, sg); });
+  }
 
-    // Header background
+  function buildPDF(m, photos, sig) {
+    var doc = new window.jspdf.jsPDF({ unit: 'pt', format: 'letter' });
+    var W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
+    var margin = 48, y;
+
     doc.setFillColor(192, 57, 43);
     doc.rect(0, 0, W, 80, 'F');
-
-    // Company name
     doc.setTextColor(255, 255, 255);
-    doc.setFontSize(18);
-    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(18); doc.setFont('helvetica', 'bold');
     doc.text('APEX SLINGER LTD.', margin, 32);
-    doc.setFontSize(9);
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(255, 200, 200);
+    doc.setFontSize(9); doc.setFont('helvetica', 'normal'); doc.setTextColor(255, 200, 200);
     doc.text('14050-66A Ave, Surrey BC V3W 6M4  ·  778-990-4000  ·  info@apexslinger.ca', margin, 48);
+    doc.setTextColor(255, 255, 255); doc.setFontSize(9);
+    doc.text(memoTitle(m).toUpperCase(), W - margin, 28, { align: 'right' });
+    doc.setFontSize(22); doc.setFont('helvetica', 'bold');
+    doc.text('#' + memoRef(m), W - margin, 52, { align: 'right' });
 
-    // Memo number top right
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(9);
-    doc.text('DELIVERY MEMO', W - margin, 28, { align: 'right' });
-    doc.setFontSize(22);
-    doc.setFont('helvetica', 'bold');
-    doc.text('#' + m.num, W - margin, 52, { align: 'right' });
+    y = 108;
+    function rowOut(label, value, bold) {
+      doc.setFontSize(9); doc.setFont('helvetica', 'bold'); doc.setTextColor(140, 140, 140);
+      doc.text(label.toUpperCase(), margin, y);
+      doc.setFontSize(10); doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setTextColor(30, 30, 30);
+      var lines = doc.splitTextToSize(String(value), W - margin * 2 - 120);
+      doc.text(lines, margin + 120, y);
+      var sepY = y + (lines.length - 1) * 12 + 7;
+      doc.setDrawColor(235, 235, 235); doc.line(margin, sepY, W - margin, sepY);
+      y = sepY + 14;
+    }
+    detailRows(m, true).forEach(function(r) { rowOut(r[0], r[1], false); });
 
-    y = 110;
-
-    // Info rows
-    var rows = [
-      ['Date', fmtDate(m.date)],
-      ['To', m.custName],
-      ['Address', m.custAddress],
-      ['Phone', m.custPhone || '—'],
-      ['Email', m.custEmail || '—'],
-      ['Material', m.material],
-      ['Truck', 'Truck ' + m.truck],
-      ['Payment', m.payType],
-      ['Price / Load', m.price]
-    ];
-
-    doc.setFontSize(10);
-    rows.forEach(function(r) {
-      doc.setFont('helvetica', 'bold');
-      doc.setTextColor(140, 140, 140);
-      doc.text(r[0].toUpperCase(), margin, y);
-      doc.setFont('helvetica', 'normal');
+    if (m.summary || m.notes) {
+      y += 6;
+      doc.setFont('helvetica', 'bold'); doc.setTextColor(140, 140, 140); doc.setFontSize(9);
+      doc.text(m.summary ? 'SUMMARY' : 'NOTES', margin, y);
+      y += 8;
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
+      var innerW = W - margin * 2 - 20;
+      var sumLines = m.summary ? doc.splitTextToSize(m.summary, innerW) : [];
+      var noteLines = m.notes ? doc.splitTextToSize(m.notes, innerW) : [];
+      var boxH = (sumLines.length + noteLines.length) * 12 + 16 + (m.summary && m.notes ? 22 : 0);
+      doc.setFillColor(245, 245, 245);
+      doc.roundedRect(margin, y, W - margin * 2, boxH, 4, 4, 'F');
       doc.setTextColor(30, 30, 30);
-      doc.text(String(r[1]), margin + 110, y);
-      doc.setDrawColor(235, 235, 235);
-      doc.line(margin, y + 6, W - margin, y + 6);
-      y += 24;
-    });
+      var ty = y + 16;
+      if (sumLines.length) { doc.text(sumLines, margin + 10, ty); ty += sumLines.length * 12; }
+      if (m.summary && m.notes) {
+        ty += 10;
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(140, 140, 140);
+        doc.text('NOTES', margin + 10, ty);
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(30, 30, 30);
+        ty += 12;
+      }
+      if (noteLines.length) doc.text(noteLines, margin + 10, ty);
+      y += boxH + 20;
+    } else { y += 14; }
 
-    // Notes
-    y += 8;
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(140, 140, 140);
-    doc.setFontSize(9);
-    doc.text('NOTES', margin, y);
-    y += 14;
-    doc.setFillColor(245, 245, 245);
-    doc.roundedRect(margin, y, W - margin * 2, 70, 4, 4, 'F');
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(30, 30, 30);
-    doc.setFontSize(10);
-    var noteLines = doc.splitTextToSize(m.notes, W - margin * 2 - 20);
-    doc.text(noteLines, margin + 10, y + 16);
+    var footerY = H - 80;
+    if (sig) {
+      if (y + 100 > footerY) { doc.addPage(); y = 60; }
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(140, 140, 140);
+      doc.text(isRental(m) ? 'CUSTOMER SIGNATURE' : 'RECEIVED MATERIAL - CUSTOMER SIGNATURE', margin, y);
+      doc.setDrawColor(200, 200, 200);
+      doc.roundedRect(margin, y + 8, 230, 80, 4, 4, 'S');
+      doc.addImage(sig, 'PNG', margin + 6, y + 12, 218, 72);
+    }
 
-    // Footer
-    var footerY = doc.internal.pageSize.getHeight() - 80;
     doc.setFillColor(248, 248, 248);
     doc.rect(0, footerY, W, 80, 'F');
     doc.setDrawColor(220, 220, 220);
     doc.line(0, footerY, W, footerY);
-    doc.setFontSize(7.5);
-    doc.setTextColor(150, 150, 150);
-    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5); doc.setTextColor(150, 150, 150); doc.setFont('helvetica', 'normal');
     var disclaimer = 'Apex Slinger Ltd. is not responsible for damages while working on this project. Material will be delivered to the curb. Customers assume full responsibility for damages to equipment and/or property including cracked or broken curbs, gutters, sidewalks or underground utilities as a result of customer specified access. Any wait time or clean up will incur an extra charge.';
     var dLines = doc.splitTextToSize(disclaimer, W - margin * 2);
     doc.text(dLines, margin, footerY + 16);
     doc.text('TERMS: Overdue subject to 2% per month (24% per annum)  ·  G.S.T.# 75778 8013 RT0001  ·  www.apexslinger.ca', margin, footerY + 58);
 
-    // Save / share
-    var filename = 'ApexSlinger-Memo-' + m.num + '.pdf';
-    doc.save(filename);
+    photos.forEach(function(src, i) {
+      doc.addPage();
+      var pw = doc.internal.pageSize.getWidth(), ph = doc.internal.pageSize.getHeight();
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(140, 140, 140);
+      doc.text('MATERIAL SLIP ' + (i + 1) + '  ·  MEMO #' + memoRef(m), margin, 40);
+      var props = doc.getImageProperties(src);
+      var s = Math.min((pw - margin * 2) / props.width, (ph - 100) / props.height);
+      doc.addImage(src, 'JPEG', margin, 54, props.width * s, props.height * s);
+    });
+
+    doc.save('ApexSlinger-Memo-' + memoRef(m).replace(/[^A-Za-z0-9_-]/g, '') + '.pdf');
   }
 
-  function saveMemoNum() {
-    var n = parseInt(document.getElementById('memoStartInput').value);
-    if (!n || n < 1) { alert('Please enter a valid number.'); return; }
-    memoCounter = n;
-    localStorage.setItem('apexMemoCounter', String(n));
-    document.getElementById('memoNum').textContent = n;
-    alert('Memo number updated to ' + n + '.');
+  // ---- Material slip photos (stored in IndexedDB so they don't fill localStorage) ----
+  var pendingPhotos = [];
+  var MAX_PHOTOS = 4;
+
+  function openDB(cb) {
+    var req = indexedDB.open('apexSlinger', 1);
+    req.onupgradeneeded = function() { req.result.createObjectStore('photos'); };
+    req.onsuccess = function() { cb(req.result); };
+    req.onerror = function() { cb(null); };
   }
+  function savePhotos(key, list) {
+    openDB(function(db) {
+      if (!db) return;
+      var store = db.transaction('photos', 'readwrite').objectStore('photos');
+      if (list.length) store.put(list, key); else store.delete(key);
+    });
+  }
+  function loadPhotos(num, cb) {
+    openDB(function(db) {
+      if (!db) { cb([]); return; }
+      var r = db.transaction('photos', 'readonly').objectStore('photos').get(num);
+      r.onsuccess = function() { cb(r.result || []); };
+      r.onerror = function() { cb([]); };
+    });
+  }
+  function compressImage(file, cb) {
+    var reader = new FileReader();
+    reader.onload = function() {
+      var img = new Image();
+      img.onload = function() {
+        var max = 1600, w = img.width, h = img.height;
+        var s = Math.min(1, max / Math.max(w, h));
+        var c = document.createElement('canvas');
+        c.width = Math.round(w * s); c.height = Math.round(h * s);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        cb(c.toDataURL('image/jpeg', 0.72));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+  function addPhotos(input) {
+    var file = input.files && input.files[0];
+    input.value = '';
+    if (!file) return;
+    if (pendingPhotos.length >= MAX_PHOTOS) { alert('Maximum ' + MAX_PHOTOS + ' photos per memo.'); return; }
+    compressImage(file, function(data) { pendingPhotos.push(data); renderPending(); });
+  }
+  function removePhoto(i) { pendingPhotos.splice(i, 1); renderPending(); }
+  function clearPendingPhotos() { pendingPhotos = []; renderPending(); }
+  function renderPending() {
+    var g = document.getElementById('photoGrid');
+    g.innerHTML = '';
+    pendingPhotos.forEach(function(src, i) {
+      var d = document.createElement('div'); d.className = 'photo-thumb';
+      var im = document.createElement('img'); im.src = src; d.appendChild(im);
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = '\u00d7';
+      b.onclick = function() { removePhoto(i); }; d.appendChild(b);
+      g.appendChild(d);
+    });
+    document.getElementById('photoHint').textContent = pendingPhotos.length
+      ? pendingPhotos.length + ' of ' + MAX_PHOTOS + ' photos added. Tap the button to add another.'
+      : 'Up to ' + MAX_PHOTOS + ' photos. Tap again to add another.';
+  }
+
+  // ---- Customer list (names only) ----
+  var CUSTOMERS = ["0761778 BC Ltd", "0938211 BC Ltd", "1064356 BC Ltd", "1100700 BC Ltd.", "1130462 BC Ltd.", "11554427 BC Ltd.", "1168478 BC Ltd", "1205789 BC Ltd", "1281741 BC Ltd", "1299426 BC Ltd", "13035621 BC Ltd.", "1305263 BC Ltd", "1326075 BC Ltd", "1331822 BC Ltd", "1333479 BC Ltd.", "1364433 BC Ltd", "1369672 BC Ltd.", "1372617 BC Ltd", "1415986 BC Ltd", "1431844 BC Ltd.", "1434880 BC Ltd.", "1439021 BC Ltd.", "1444310 BC Ltd.", "1451107 BC Ltd", "1462083 BC Ltd", "1471719 BC Ltd", "1495925 BC Ltd", "1496278 BC Ltd.", "1515353 BC Ltd", "1522844 BC Ltd", "1541031 BC Ltd.", "1568091 BC Ltd.", "1604724 BC Ltd", "1608533 BC Ltd", "24/7 Brother Construction ltd.", "5 River Landscaping", "666 Construction Ltd.", "A 13 Homes & Developments Ltd", "A&B Development Corporation", "AAA Mini", "aabbcc", "Actual Landscaping Inc", "Adnan Cheema", "Advance City Landscaping Ltd", "Aimee Rai", "Ajay Patmat", "Ajma Excavating Ltd", "AK Landscaping Services Ltd", "Akal Demo", "Alpha West Homes", "Alpine", "Alrae Properties Inc", "Aman G Contracting Ltd", "Amandeep Singh", "Amant Construction Ltd", "Amarjit singh", "Amon Sidhu", "Amrik Singh Samra", "AMS Transportation Services Inc", "Anoop", "Apex Demolition & Excavating", "Apollo Excavating & Civil Works Ltd.", "Appelt Properties (9525 King George Upstream) LP c/o Urban One", "Applehill Excavating Ltd.", "Archway Construction", "Arminder Sidhu", "Avis Homes Ltd.", "B.Farid Homes Ltd", "Bachitter s Tiwana", "Bal Landscaping", "Beant", "Beluga Construction Corp.", "BH Millenium Homes", "Bhachu Masonry Ltd.", "Bill Triple Crown Homes", "Bima Properties Group Ltd.", "Bison Excavating", "Brickhouse Building Parker St Ltd", "BS Rebar", "Build Green Homes Ltd", "Buildraw Constructions Ltd", "Bupinder Bansal", "Byld Developments", "Canam Landscaping Ltd", "Canland Excavating Ltd.", "Chahals Homes Ltd.", "Cloverdale Top Soil", "Coastal Peaks Construction", "cobra", "Cobra Stone Slinger", "Croydon 28 Professional Centre LP", "Custom Homes", "Darshan Homes Inc", "Devancorp Development", "Diamond Eleven", "Drain Master", "Dryland Excavating Ltd", "Eagle Eye Excavating", "Eime Excavating", "El + El Investments Ltd", "Emkor Construction Ltd", "Empire Excavating Ltd.", "Empire Park Inc.", "Enviro Landscaping Ltd", "Euro Landscaping Ltd", "Father and Son Masonry", "G & N Trading", "G L Excavating Ltd", "Gilco", "Gillmore homes", "GL Landscaping", "GNA", "Goldlane Homes Ltd", "Gordon Heieis", "Goshawk Builders Ltd.", "GR 8 Development Ltd", "green landscaping", "Gurpinder Pandher", "Gursewak Toor", "GV Homes", "H & R Stone Slinger Ltd", "Harjinder S Sekhon", "Harjir", "Harjit Dehal", "HD Mini", "High End Development Ltd", "High Road Excavating Ltd.", "HPA Construction Ltd.", "HR Demolition Ltd", "HSJ", "Incircle Business", "Ipex Excavating Ltd", "J Brar", "Jack Cewe Construction Ltd.", "Jagpal Litt", "Jasdeep Aujla", "Jaspal Singh", "Jasvir Sangha", "Jasvir Singh", "Jaswinder Chandi", "JCIJ Development Ltd", "JDI Excavations Ltd", "Jimmy Gill", "Josan Rebar Services Ltd", "Jot", "Jrxl Developments Ltd", "Jun Landscaping and Construction", "Kam Girn", "Kamal", "Kanech Dwvelopment Ltd", "Kash Landscaping", "Kashmir Gill", "KCM Construction", "Kesri Enterprises Ltd", "KFA", "Kitty Lam", "Koosha Rezaei", "Koze Design And Build Inc.", "KPC Homes Ltd", "Kulbir Singh", "Lennox Homes", "Lycan Construction", "LZL Industrial development Ltd", "Main Rebar", "Mainland ( Kinda)", "Makori Excavating & Contracting", "Manav Developments Inc.", "Manmohan Singh Jawandha", "Mann Singh Dhadda", "Maple Excavating", "Maple Leaf Rebar Ltd", "Marathon Homes", "MBD Trucking", "Metro Landscape", "Metro MTL Freightways Ltd", "Metro Park Homes", "Michel Levesque", "Millennium Goring Limited Partnership", "Minhas Holdings", "Mohammed Haroon Hanif", "Mountain Valley Landscaping", "Mr. Greens Turf", "Muti Properties Inc.", "Nahal Rebar Ltd.", "Narinder", "Natt Star Homes Ltd.", "Navdeep Grewal", "Neil Smith Construction", "New Age Contracting Ltd", "New Classy Homes", "New Classy Homes Friend", "New Legend Builders Ltd", "New York Painting & Coating Ltd.", "Nihal Excavating & Landscaping Ltd", "NR Excavating", "Oberizon Homes", "One Earth BC Holdings Ltd", "Pacific 49", "Pacific Fort Construction Ltd", "Palwinder S Randhawa", "Panoramic Landscaping", "Parm Sandhu", "Parviz Payashid", "Pavepro Landscaping Ltd", "PBG Construction", "Ping Tang", "Planet Construction Ltd", "Platinum Excavating Ltd.", "Prabdeep Khaira", "Precision Constructions Ltd.", "Prem", "Pro-King Construction Ltd", "Raidex Construction", "Raidex Construction Ltd.", "Rajaman Holdings Ltd", "Ram Bansal", "Ramana Saranam", "Ranbir Johal", "Ranbir/Jasvir Singh Heer", "Ranvir Singh", "Raymon Landscaping", "RB Excavating 2018 Ltd", "Reliable Landscaping", "Rishi Dhir", "Rocky Dhaliwal", "Rory Premium Homes Construction Ltd.", "Royal Standard Homes Ltd", "Rush", "Rush Contractors Group", "S K B Holding Ltd", "Saeed Salehi Citchani", "Sage Brooke Properties", "Sall Contracting", "San Contracting Ltd", "Sandhar Contracting", "Sandhar Demolition Ltd", "Sastra Enterprises Ltd", "SB Seaside Demolition and Excavating Ltd", "Scott Seventy-7 Limited Partnership", "Sekhon Aggregates Ltd", "SFSP", "Sharpline Landscaping Inc.", "Sidhu Bro Excavating", "Silvercrest Custom Homes & Renovations", "SKS Developments 604-446- 9725", "Skylane Construction Ltd", "Skyrise Management Ltd.", "Spring Landscaping Ltd", "SSG Investments Inc", "Stead Fast Concrete Ltd", "Steelage Construction", "Steelcrest Construction Inc", "Sukhjiwan Brar", "Sukhman", "Sukhwinder", "Sunday Homes Ltd", "Sunny Coast Homes", "Super Fast Home Improvement", "Super West Flooring", "Surinder Camy's", "Swift Site Services Ltd.", "T.P.D. Construction Works Ltd", "Taj Excavating Ltd", "Takhar Excavating Ltd", "Taknam", "Tangrie", "Target Stone Slinger Services Ltd", "Tarwinder", "TheOne107", "Tiwana Rebar", "Top Rank Construction", "Triple A Custom Homes Ltd", "Trust Excavation", "Ultralux Homes Inc.", "Urban One Builders CM Inc", "Urban One Special Projects Inc. (PO#2504-4-0041)", "Vancoast Construction Ltd", "Vandy Developments Ltd", "Vivanta Homes Ltd", "VPA Contracting Ltd", "Vsframe Construction", "Way Maker Enterprises Ltd", "WCI Group", "West British Landscaping", "West Coast Integrity Cont.", "West Fraser Holdings Ltd.", "Westlane Developments Ltd.", "Yellow Leaf", "Youran Gardening Ltd.", "Zahid Ahmad"];
+
+  function escHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+  function showSuggestions() {
+    var input = document.getElementById('custName');
+    var list = document.getElementById('suggestList');
+    var q = input.value.trim().toLowerCase();
+    if (!q) { list.classList.remove('show'); return; }
+    var words = q.split(/\s+/);
+    var matches = CUSTOMERS.filter(function(n) {
+      var l = n.toLowerCase();
+      return words.every(function(w) { return l.indexOf(w) !== -1; });
+    });
+    matches.sort(function(a, b) {
+      var as = a.toLowerCase().indexOf(q) === 0 ? 0 : 1, bs = b.toLowerCase().indexOf(q) === 0 ? 0 : 1;
+      return as - bs || a.localeCompare(b);
+    });
+    var html = matches.slice(0, 8).map(function(n, i) {
+      return '<div class="suggest-item" data-i="' + i + '">' + escHtml(n) + '</div>';
+    }).join('');
+    var exact = CUSTOMERS.some(function(n) { return n.toLowerCase() === q; });
+    if (!exact) html += '<div class="suggest-item suggest-new" data-new="1">Use &ldquo;' + escHtml(input.value.trim()) + '&rdquo; as a new customer</div>';
+    list.innerHTML = html;
+    list.classList.add('show');
+    var shown = matches.slice(0, 8);
+    Array.prototype.forEach.call(list.querySelectorAll('.suggest-item'), function(el) {
+      el.addEventListener('mousedown', function(e) { e.preventDefault(); });
+      el.addEventListener('click', function() {
+        if (!el.dataset.new) input.value = shown[parseInt(el.dataset.i)];
+        list.classList.remove('show');
+        input.blur();
+      });
+    });
+  }
+  document.addEventListener('click', function(e) {
+    if (!e.target.closest('.suggest')) document.getElementById('suggestList').classList.remove('show');
+  });
+
+  // ---- Customer signature pad ----
+  var sigDrawn = false;
+  function initSignature() {
+    var c = document.getElementById('sigCanvas');
+    var r = c.getBoundingClientRect();
+    if (!r.width) return;
+    var ratio = 2;
+    c.width = Math.round(r.width * ratio); c.height = Math.round(r.height * ratio);
+    var ctx = c.getContext('2d');
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.lineWidth = 3.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#14213d';
+    sigDrawn = false;
+    document.getElementById('sigHint').textContent = 'Customer signs above with a finger';
+  }
+  function clearSignature() { initSignature(); }
+  (function() {
+    var c = document.getElementById('sigCanvas'), drawing = false, last = null;
+    function pos(e) {
+      var r = c.getBoundingClientRect();
+      return { x: (e.clientX - r.left) * (c.width / r.width), y: (e.clientY - r.top) * (c.height / r.height) };
+    }
+    c.addEventListener('pointerdown', function(e) {
+      e.preventDefault(); drawing = true; last = pos(e);
+      try { c.setPointerCapture(e.pointerId); } catch (x) {}
+      var ctx = c.getContext('2d'); ctx.beginPath(); ctx.arc(last.x, last.y, 1.5, 0, 6.3); ctx.fill();
+    });
+    c.addEventListener('pointermove', function(e) {
+      if (!drawing) return; e.preventDefault();
+      var p = pos(e), ctx = c.getContext('2d');
+      ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke();
+      last = p; sigDrawn = true;
+      document.getElementById('sigHint').textContent = 'Signed';
+    });
+    function end() { drawing = false; }
+    c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
+    window.addEventListener('load', initSignature);
+    window.addEventListener('resize', function() { if (!sigDrawn) initSignature(); });
+  })();
+
+  var _showTab = showTab;
+  showTab = function(name) { _showTab(name); if (name === 'history') refreshRemote(); };
+  (function boot() {
+    if (session && profile && profile.active !== false) startApp();
+    else showLogin('');
+  })();
 </script>
 </body>
 </html>
