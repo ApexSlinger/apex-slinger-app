@@ -508,13 +508,14 @@
         </button>
         <button class="btn-primary" onclick="sendMemo()" id="sendBtn" style="margin-top:0;">
           <svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-          Email customer
+          <span id="sendLabel">Email customer</span>
         </button>
       </div>
       <button class="btn-secondary" onclick="sharePDF()" id="pdfBtn" style="margin-top:10px;">
         <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M9 15v-4"/><path d="M12 15v-6"/><path d="M15 15v-2"/></svg>
         Share as PDF
       </button>
+      <p class="hint" id="noEmailNote" style="display:none;text-align:center;margin-top:10px;">Saved. There is no customer email on this memo, so nothing will be emailed. You can still share the PDF.</p>
       <div class="sending-row" id="sendingRow">
         <div class="spinner"></div>
         Sending email...
@@ -543,6 +544,19 @@
       <p class="hint" style="margin-top:0;">Signed in as <strong id="acctName"></strong> <span id="acctRole"></span></p>
       <p class="hint" id="syncStatus"></p>
       <button class="btn-primary" onclick="signOut()" style="margin-top:8px;">Sign out</button>
+    </div>
+
+    <div id="exportCard" style="display:none;">
+      <div class="section-title">Export memos (admin)</div>
+      <div class="settings-card">
+        <p class="hint" style="margin-top:0;">Downloads a spreadsheet (opens in Excel) with one row per material on every memo in the date range.</p>
+        <div class="two-col">
+          <div class="field-group"><label class="field-label">From</label><input type="date" id="expFrom" /></div>
+          <div class="field-group"><label class="field-label">To</label><input type="date" id="expTo" /></div>
+        </div>
+        <button class="btn-primary" onclick="exportMemos()" id="expBtn">Download spreadsheet</button>
+        <p class="hint" id="expStatus"></p>
+      </div>
     </div>
   </div>
 
@@ -580,7 +594,7 @@
   function isAdmin() { return !!(profile && profile.role === 'admin'); }
   function httpErr(res, d) {
     var e = new Error((d && (d.message || d.error_description || d.error || d.msg)) || ('Error ' + res.status));
-    e.status = res.status; return e;
+    e.status = res.status; e.code = d && (d.error_code || d.code); return e;
   }
   function setSession(d) {
     session = {
@@ -650,7 +664,7 @@
       if (!profile.active) { forceLogout('This account is switched off. Please tell the office.'); return; }
       startApp();
     } catch (e) {
-      err.textContent = e.network ? 'No signal. You need a connection to sign in.' : (e.status === 400 ? 'Wrong username or password.' : (e.message || 'Could not sign in.'));
+      err.textContent = e.network ? 'No signal. You need a connection to sign in.' : (e.code === 'email_not_confirmed' ? 'This account is not confirmed yet. Please tell the office.' : (e.code === 'invalid_credentials' || (e.status === 400 && !e.code)) ? 'Wrong username or password.' : (e.message || 'Could not sign in.'));
     } finally { btn.disabled = false; btn.textContent = 'Sign in'; }
   }
   function unsyncedMine() {
@@ -673,7 +687,7 @@
     document.getElementById('loginScreen').style.display = 'none';
     document.getElementById('acctName').textContent = profile.full_name || '';
     document.getElementById('acctRole').textContent = isAdmin() ? '(admin)' : '';
-    updateMemoBadge(); updateHistory();
+    updateMemoBadge(); updateHistory(); setupExport();
     refreshRemote().then(function() { flushPending(); });
   }
 
@@ -1229,6 +1243,8 @@
     hideBanner('pendingBanner');
     document.getElementById('sendingRow').classList.remove('show');
     document.getElementById('sendBtn').disabled = false;
+    document.getElementById('sendLabel').textContent = m.custEmail ? 'Email customer' : 'Done, new memo';
+    document.getElementById('noEmailNote').style.display = m.custEmail ? 'none' : 'block';
     if (m.sent) showBanner('sentBanner', 'Already sent to ' + m.custEmail, 0);
     else if (m.pendingSend) showBanner('pendingBanner', null, 0);
     else if (m.sendError) showBanner('sendErrBanner', 'Failed: ' + m.sendError, 0);
@@ -1290,10 +1306,7 @@
   function sendMemo() {
     if (!currentMemo) return;
     var m = currentMemo;
-    if (!m.custEmail) {
-      alert('No customer email on this memo. Tap Edit and add one.');
-      return;
-    }
+    if (!m.custEmail) { showTab('form'); return; }
     var sendBtn = document.getElementById('sendBtn');
     sendBtn.disabled = true;
     hideBanner('sentBanner'); hideBanner('sendErrBanner'); hideBanner('pendingBanner');
@@ -1659,6 +1672,61 @@
     window.addEventListener('load', initSignature);
     window.addEventListener('resize', function() { if (!sigDrawn) initSignature(); });
   })();
+
+
+  // ---- Admin export (CSV that opens in Excel) ----
+  function csvCell(v) {
+    if (v === undefined || v === null) return '';
+    var s = String(v);
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  async function exportMemos() {
+    var from = document.getElementById('expFrom').value, to = document.getElementById('expTo').value;
+    var st = document.getElementById('expStatus'), btn = document.getElementById('expBtn');
+    if (!from || !to) { st.textContent = 'Pick a From and To date.'; return; }
+    if (!navigator.onLine) { st.textContent = 'You need signal to export.'; return; }
+    btn.disabled = true; st.textContent = 'Getting memos...';
+    try {
+      var all = [], off = 0;
+      for (;;) {
+        var res = await sb('/rest/v1/memos?select=*&memo_date=gte.' + from + '&memo_date=lte.' + to + '&order=memo_no.asc&limit=1000&offset=' + off);
+        var page = await res.json().catch(function() { return null; });
+        if (!res.ok || !Array.isArray(page)) throw httpErr(res, page);
+        all = all.concat(page);
+        if (page.length < 1000) break;
+        off += 1000;
+      }
+      var head = ['Memo No','Date','Type','Customer','Address','Phone','Email','Driver','Line','Material','Recycled','Quantity','Unit','Truck','Subhauler','Payment','Delivery only','Wait min','Rental from','Rental to','Rental hours','Summary','Notes','Status','Void reason','Emailed','Signed','Photos','Created'];
+      var lines = [head.map(csvCell).join(',')];
+      all.forEach(function(r) {
+        var m = rowToMemo(r), rental = isRental(m);
+        var items = rental ? [{ material: 'Hourly rental', recycled: false, qty: '', unit: '' }] : itemList(m);
+        items.forEach(function(it, i) {
+          lines.push([
+            r.memo_no, r.memo_date, rental ? 'Hourly rental' : 'Delivery', r.cust_name, r.cust_address, m.custPhone, m.custEmail, m.driver,
+            i + 1, (it.material === 'Other' && it.materialOther) ? it.materialOther : it.material, it.recycled ? 'Yes' : 'No', it.qty, it.unit,
+            truckLabel(m.truck), m.subhauler, m.payType, (!rental && m.deliveryOnly) ? 'Yes' : '', m.waitMin || '',
+            rental ? m.rentalFrom : '', rental ? m.rentalTo : '', rental ? (m.rentalMins / 60).toFixed(2) : '',
+            m.summary, m.notes, r.status, r.void_reason, r.email_sent_at ? 'Yes' : 'No', m.hasSignature ? 'Yes' : 'No', m.photoCount || 0, r.created_at
+          ].map(csvCell).join(','));
+        });
+      });
+      var blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'ApexSlinger-memos-' + from + '-to-' + to + '.csv';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function() { URL.revokeObjectURL(a.href); }, 5000);
+      st.textContent = all.length + ' memo(s) exported.';
+    } catch (e) {
+      st.textContent = 'Could not export: ' + (e.network ? 'no signal.' : (e.message || 'error'));
+    } finally { btn.disabled = false; }
+  }
+  function setupExport() {
+    document.getElementById('exportCard').style.display = isAdmin() ? 'block' : 'none';
+    var t = localDate();
+    if (!document.getElementById('expTo').value) document.getElementById('expTo').value = t;
+    if (!document.getElementById('expFrom').value) document.getElementById('expFrom').value = t.slice(0, 8) + '01';
+  }
 
   var _showTab = showTab;
   showTab = function(name) { _showTab(name); if (name === 'history') refreshRemote(); };
