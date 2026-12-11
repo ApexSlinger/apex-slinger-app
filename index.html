@@ -99,6 +99,19 @@
   .material-tag { background: #fef5f4; color: #C0392B; border: 1px solid rgba(192,57,43,0.2); border-radius: 20px; padding: 2px 10px; font-size: 12px; font-weight: 600; }
   .preview-notes-block { margin-top: 8px; }
   .preview-notes-block .preview-key { margin-bottom: 6px; display: block; }
+  .crop-overlay { position:fixed; inset:0; z-index:3000; background:#000; display:none; flex-direction:column; }
+  .crop-overlay.show { display:flex; }
+  .crop-top { color:#fff; padding:calc(14px + env(safe-area-inset-top)) 16px 8px; font-size:16px; font-weight:600; text-align:center; }
+  .crop-top small { display:block; font-weight:400; color:#aaa; font-size:12px; margin-top:3px; }
+  .crop-stage { flex:1; position:relative; display:flex; align-items:center; justify-content:center; overflow:hidden; touch-action:none; min-height:0; }
+  .crop-wrap { position:relative; line-height:0; }
+  .crop-wrap canvas { display:block; }
+  .crop-box { position:absolute; border:2px solid #fff; box-shadow:0 0 0 9999px rgba(0,0,0,0.62); touch-action:none; cursor:move; box-sizing:border-box; }
+  .crop-h { position:absolute; width:44px; height:44px; margin:-22px 0 0 -22px; touch-action:none; }
+  .crop-h::after { content:''; position:absolute; left:14px; top:14px; width:16px; height:16px; background:#fff; border-radius:50%; box-shadow:0 0 0 2px #C0392B; }
+  .crop-bar { display:grid; grid-template-columns:1fr 1fr 1.2fr 1.2fr; gap:8px; padding:12px 12px calc(12px + env(safe-area-inset-bottom)); }
+  .crop-bar button { border:none; border-radius:10px; padding:13px 4px; font-size:14px; font-weight:600; font-family:inherit; background:#2c2c2e; color:#fff; }
+  .crop-bar button.primary { background:#C0392B; }
   .photo-row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
   .photo-row .photo-add { padding:14px 6px; font-size:14px; }
   .photo-add { width:100%; background:white; border:1.5px dashed #C0392B; color:#C0392B; border-radius:12px; padding:14px; font-size:15px; font-weight:600; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; -webkit-appearance:none; }
@@ -537,6 +550,7 @@
         <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M9 15v-4"/><path d="M12 15v-6"/><path d="M15 15v-2"/></svg>
         Share as PDF
       </button>
+      <button class="btn-secondary" onclick="deleteMemo()" id="delBtn" style="display:none;margin-top:10px;color:#C0392B;border-color:#C0392B;">Delete this memo (admin)</button>
       <p class="hint" id="noEmailNote" style="display:none;text-align:center;margin-top:10px;">Saved. There is no customer email on this memo, so nothing will be emailed. You can still share the PDF.</p>
       <div class="sending-row" id="sendingRow">
         <div class="spinner"></div>
@@ -601,6 +615,31 @@
     </div>
   </div>
 
+</div>
+
+<div class="crop-overlay" id="cropOverlay">
+  <div class="crop-top"><span id="cropTitle">Crop the photo</span><small>Drag the corners or edges. Drag inside to move the box.</small></div>
+  <div class="crop-stage" id="cropStage">
+    <div class="crop-wrap" id="cropWrap">
+      <canvas id="cropCanvas"></canvas>
+      <div class="crop-box" id="cropBox">
+        <div class="crop-h" data-h="t" style="left:50%;top:0;"></div>
+        <div class="crop-h" data-h="b" style="left:50%;top:100%;"></div>
+        <div class="crop-h" data-h="l" style="left:0;top:50%;"></div>
+        <div class="crop-h" data-h="r" style="left:100%;top:50%;"></div>
+        <div class="crop-h" data-h="tl" style="left:0;top:0;"></div>
+        <div class="crop-h" data-h="tr" style="left:100%;top:0;"></div>
+        <div class="crop-h" data-h="bl" style="left:0;top:100%;"></div>
+        <div class="crop-h" data-h="br" style="left:100%;top:100%;"></div>
+      </div>
+    </div>
+  </div>
+  <div class="crop-bar">
+    <button type="button" id="cropCancel">Cancel</button>
+    <button type="button" id="cropRotate">Rotate</button>
+    <button type="button" id="cropFull">Use full photo</button>
+    <button type="button" id="cropDone" class="primary">Crop</button>
+  </div>
 </div>
 
 <script>
@@ -733,6 +772,18 @@
     updateMemoBadge(); updateHistory(); setupExport();
     refreshRemote().then(function() { flushPending(); });
     loadCustomers();
+    refreshProfile();
+  }
+  // Pick up name or on/off changes made in the office without needing a new sign in.
+  async function refreshProfile() {
+    if (!session || !navigator.onLine) return;
+    try {
+      await loadProfile();
+      if (profile.active === false) { forceLogout('This account is switched off. Please tell the office.'); return; }
+      document.getElementById('acctName').textContent = profile.full_name || '';
+      document.getElementById('acctRole').textContent = isAdmin() ? '(admin)' : '';
+      updateMemoBadge();
+    } catch (e) {}
   }
 
   // ---- Memos: local copy + server sync ----
@@ -768,6 +819,18 @@
           Object.assign(ex, m);   // update in place so open screens keep working
         } else memos.push(m);
       });
+      // drop memos that were deleted on the server (only within the range this fetch covers)
+      var oldest = rows.length >= 200 ? Math.min.apply(null, rows.map(function(r) { return Date.parse(r.created_at); })) : 0;
+      var onServer = {}; rows.forEach(function(r) { onServer[r.client_id] = 1; });
+      memos = memos.filter(function(x) {
+        if (!x.synced || x.dirty || x.filesDirty || !x.id) return true;
+        if (onServer[x.clientId]) return true;
+        return x.timestamp < oldest;
+      });
+      if (currentMemo && memos.indexOf(currentMemo) < 0) {
+        currentMemo = null;
+        document.getElementById('previewContent').style.display = 'none'; document.getElementById('previewEmpty').style.display = '';
+      }
       persistMemos(); updateMemoBadge(); updateHistory();
     } catch (e) {}
   }
@@ -1306,6 +1369,7 @@
     document.getElementById('pSigLabel').textContent = isRental(m) ? 'Customer signature' : 'Received material \u2014 signature';
     document.getElementById('previewEmpty').style.display = 'none';
     document.getElementById('previewContent').style.display = 'block';
+    document.getElementById('delBtn').style.display = isAdmin() ? '' : 'none';
     hideBanner('sentBanner');
     hideBanner('sendErrBanner');
     hideBanner('pendingBanner');
@@ -1504,6 +1568,33 @@
     showTab('preview');
   }
 
+  async function deleteMemo() {
+    var m = currentMemo;
+    if (!m || !isAdmin()) return;
+    if (!confirm('Delete memo #' + memoRef(m) + ' for ' + m.custName + '?\n\nThis cannot be undone. The memo number is not reused, so there will be a gap in the numbering.')) return;
+    var btn = document.getElementById('delBtn'); btn.disabled = true;
+    try {
+      if (m.id) {
+        if (!navigator.onLine) { var ne = new Error('You need signal to delete.'); throw ne; }
+        var res = await sb('/rest/v1/memos?id=eq.' + m.id, { method: 'DELETE', headers: { 'Prefer': 'return=representation' } });
+        var d = await res.json().catch(function() { return null; });
+        if (!res.ok) throw httpErr(res, d);
+        if (!Array.isArray(d) || !d.length) throw new Error('Delete was not allowed. The delete permission has not been added in Supabase yet.');
+        var paths = [m.id + '/sig.png'];
+        for (var i = 1; i <= 4; i++) paths.push(m.id + '/slip-' + i + '.jpg');
+        sb('/storage/v1/object/memo-files', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prefixes: paths }) }).catch(function() {});
+      }
+      memos = memos.filter(function(x) { return x !== m; });
+      persistMemos(); savePhotos(m.clientId, []); savePhotos('sig' + m.clientId, []); delete memImages[m.clientId];
+      currentMemo = null; pdfCache = null;
+      document.getElementById('previewContent').style.display = 'none';
+      document.getElementById('previewEmpty').style.display = '';
+      updateMemoBadge(); updateHistory(); showTab('history');
+    } catch (e) {
+      alert('Could not delete: ' + (e.network ? 'no signal.' : (e.message || 'error')));
+    } finally { btn.disabled = false; }
+  }
+
   var pdfCache = null;
   function pdfName(m) { return 'ApexSlinger-Memo-' + memoRef(m).replace(/[^A-Za-z0-9_-]/g, '') + '.pdf'; }
   function pdfPack(m, doc) { return { m: m, num: m.num, doc: doc, file: new File([doc.output('blob')], pdfName(m), { type: 'application/pdf' }) }; }
@@ -1658,6 +1749,100 @@
     reader.onerror = function() { cb(null); };
     reader.readAsDataURL(file);
   }
+  // ---- Crop tool ----
+  var crop = { src: null, box: null, done: null, dw: 0, dh: 0 };
+  function cropLayout(resetBox) {
+    var st = document.getElementById('cropStage'), src = crop.src;
+    var fit = Math.min((st.clientWidth - 24) / src.width, (st.clientHeight - 24) / src.height);
+    crop.dw = Math.max(40, Math.round(src.width * fit)); crop.dh = Math.max(40, Math.round(src.height * fit));
+    var cv = document.getElementById('cropCanvas');
+    cv.width = src.width; cv.height = src.height;
+    cv.getContext('2d').drawImage(src, 0, 0);
+    cv.style.width = crop.dw + 'px'; cv.style.height = crop.dh + 'px';
+    if (resetBox || !crop.box) {
+      var ix = crop.dw * 0.04, iy = crop.dh * 0.04;
+      crop.box = { x: ix, y: iy, w: crop.dw - 2 * ix, h: crop.dh - 2 * iy };
+    }
+    cropDrawBox();
+  }
+  function cropDrawBox() {
+    var b = crop.box, el = document.getElementById('cropBox');
+    el.style.left = b.x + 'px'; el.style.top = b.y + 'px'; el.style.width = b.w + 'px'; el.style.height = b.h + 'px';
+  }
+  function cropFinish(data) {
+    document.getElementById('cropOverlay').classList.remove('show');
+    var cb = crop.done; crop.done = null; crop.src = null;
+    if (cb) cb(data);
+  }
+  function cropOutput(sx, sy, sw, sh) {
+    var max = 1600, sc = Math.min(1, max / Math.max(sw, sh));
+    var c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(sw * sc)); c.height = Math.max(1, Math.round(sh * sc));
+    c.getContext('2d').drawImage(crop.src, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.72);
+  }
+  (function cropInit() {
+    var MIN = 48, drag = null, stage = document.getElementById('cropStage');
+    stage.addEventListener('pointerdown', function(e) {
+      var h = e.target.closest ? e.target.closest('.crop-h') : null;
+      var mode = h ? h.dataset.h : (e.target.id === 'cropBox' ? 'move' : null);
+      if (!mode || !crop.box) return;
+      e.preventDefault();
+      drag = { mode: mode, x: e.clientX, y: e.clientY, b: { x: crop.box.x, y: crop.box.y, w: crop.box.w, h: crop.box.h } };
+      try { stage.setPointerCapture(e.pointerId); } catch (x) {}
+    });
+    stage.addEventListener('pointermove', function(e) {
+      if (!drag) return;
+      var dx = e.clientX - drag.x, dy = e.clientY - drag.y, o = drag.b, W = crop.dw, H = crop.dh;
+      var l = o.x, t = o.y, r = o.x + o.w, bt = o.y + o.h, m = drag.mode;
+      if (m === 'move') {
+        l = Math.min(Math.max(0, o.x + dx), W - o.w); t = Math.min(Math.max(0, o.y + dy), H - o.h); r = l + o.w; bt = t + o.h;
+      } else {
+        if (m.indexOf('l') > -1) l = Math.min(Math.max(0, o.x + dx), r - MIN);
+        if (m.indexOf('r') > -1) r = Math.max(Math.min(W, o.x + o.w + dx), l + MIN);
+        if (m.indexOf('t') > -1) t = Math.min(Math.max(0, o.y + dy), bt - MIN);
+        if (m.indexOf('b') > -1) bt = Math.max(Math.min(H, o.y + o.h + dy), t + MIN);
+      }
+      crop.box = { x: l, y: t, w: r - l, h: bt - t };
+      cropDrawBox();
+    });
+    function end() { drag = null; }
+    stage.addEventListener('pointerup', end); stage.addEventListener('pointercancel', end);
+    document.getElementById('cropCancel').addEventListener('click', function() { cropFinish(null); });
+    document.getElementById('cropFull').addEventListener('click', function() { cropFinish(cropOutput(0, 0, crop.src.width, crop.src.height)); });
+    document.getElementById('cropDone').addEventListener('click', function() {
+      var k = crop.src.width / crop.dw, b = crop.box;
+      cropFinish(cropOutput(b.x * k, b.y * k, b.w * k, b.h * k));
+    });
+    document.getElementById('cropRotate').addEventListener('click', function() {
+      var a = crop.src, c = document.createElement('canvas'); c.width = a.height; c.height = a.width;
+      var x = c.getContext('2d'); x.translate(c.width, 0); x.rotate(Math.PI / 2); x.drawImage(a, 0, 0);
+      crop.src = c; cropLayout(true);
+    });
+    window.addEventListener('resize', function() { if (crop.src) cropLayout(true); });
+  })();
+  function cropPhoto(file, n, total) {
+    return new Promise(function(resolve) {
+      var rd = new FileReader();
+      function bad() { alert('Could not read that photo.'); resolve(null); }
+      rd.onerror = bad;
+      rd.onload = function() {
+        var img = new Image();
+        img.onerror = bad;
+        img.onload = function() {
+          var sc = Math.min(1, 2400 / Math.max(img.width, img.height));
+          var c = document.createElement('canvas'); c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          crop.src = c; crop.done = resolve; crop.box = null;
+          document.getElementById('cropTitle').textContent = total > 1 ? 'Crop photo ' + n + ' of ' + total : 'Crop the photo';
+          document.getElementById('cropOverlay').classList.add('show');
+          cropLayout(true);
+        };
+        img.src = rd.result;
+      };
+      rd.readAsDataURL(file);
+    });
+  }
   function addPhotos(input) {
     var files = Array.prototype.slice.call(input.files || []);
     input.value = '';
@@ -1666,13 +1851,10 @@
     if (room <= 0) { alert('Maximum ' + MAX_PHOTOS + ' photos per memo.'); return; }
     if (files.length > room) { alert('Only ' + room + ' more photo(s) fit. Adding the first ' + room + '.'); files = files.slice(0, room); }
     var chain = Promise.resolve();
-    files.forEach(function(f) {
+    files.forEach(function(f, idx) {
       chain = chain.then(function() {
-        return new Promise(function(res) {
-          compressImage(f, function(data) {
-            if (data && pendingPhotos.length < MAX_PHOTOS) { pendingPhotos.push(data); renderPending(); }
-            res();
-          });
+        return cropPhoto(f, idx + 1, files.length).then(function(data) {
+          if (data && pendingPhotos.length < MAX_PHOTOS) { pendingPhotos.push(data); renderPending(); }
         });
       });
     });
