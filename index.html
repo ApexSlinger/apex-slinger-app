@@ -87,7 +87,7 @@
   .preview-card { background: white; border-radius: 14px; border: 1px solid #e5e5ea; overflow: hidden; }
   .preview-header { background: #fff; padding: 16px 16px 14px; display: flex; align-items: center; gap: 12px; border-bottom: 4px solid #D22B2B; }
   .preview-logo-img { height: 64px; width: auto; display: block; flex-shrink: 0; }
-  .preview-co-addr { font-size: 11px; color: #6b6b70; line-height: 1.5; }
+  .preview-co-addr { font-size: 11px; color: #111; font-weight: 600; line-height: 1.5; }
   .preview-num { margin-left: auto; text-align: right; color: #111; }
   .preview-num .label { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; color: #D22B2B; }
   .preview-num .val { font-size: 24px; font-weight: 800; line-height: 1.15; }
@@ -1509,7 +1509,7 @@
       + '<tr><td style="background:#ffffff;padding:16px 20px 14px;border-bottom:4px solid #D22B2B;">'
       + '<table width="100%" cellpadding="0" cellspacing="0"><tr>'
       + '<td width="58" valign="middle"><img src="cid:logo" width="44" alt="Apex Slinger" style="display:block;border:0;width:44px;height:auto;"></td>'
-      + '<td valign="middle" style="font-size:12px;line-height:1.5;color:#6b6b70;">14050\u201366A Ave, Surrey BC V3W 6M4<br>778-990-4000 \u00b7 info@apexslinger.ca</td>'
+      + '<td valign="middle" style="font-size:12px;line-height:1.5;color:#111111;font-weight:600;">14050\u201366A Ave, Surrey BC V3W 6M4<br>778-990-4000 \u00b7 info@apexslinger.ca</td>'
       + '<td align="right" valign="middle"><div style="font-size:10px;font-weight:700;letter-spacing:0.08em;color:#D22B2B;margin-bottom:2px;">' + escHtml(memoTitle(m).toUpperCase()) + '</div>'
       + '<div style="font-size:24px;font-weight:800;color:#111111;">#' + escHtml(memoRef(m)) + '</div></td>'
       + '</tr></table></td></tr>'
@@ -1623,7 +1623,7 @@
 
     var lw = 46, lh = Math.round(lw * 472 / 300);
     try { doc.addImage(LOGO_DATA, 'PNG', margin, 26, lw, lh); } catch (e) {}
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(107, 107, 112);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(17, 17, 17);
     doc.text('14050-66A Ave, Surrey BC V3W 6M4', margin + lw + 14, 52);
     doc.text('778-990-4000  ·  info@apexslinger.ca', margin + lw + 14, 65);
     doc.text('G.S.T.# 75778 8013 RT0001', margin + lw + 14, 78);
