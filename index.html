@@ -116,9 +116,9 @@
   .photo-row .photo-add { padding:14px 6px; font-size:14px; }
   .photo-add { width:100%; background:white; border:1.5px dashed #C0392B; color:#C0392B; border-radius:12px; padding:14px; font-size:15px; font-weight:600; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; -webkit-appearance:none; }
   .photo-add svg { width:20px; height:20px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
-  .photo-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:10px; }
-  .photo-thumb { position:relative; aspect-ratio:1; border-radius:10px; overflow:hidden; border:1px solid #d1d1d6; background:#eee; }
-  .photo-thumb img { width:100%; height:100%; object-fit:cover; display:block; }
+  .photo-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-top:10px; align-items:start; }
+  .photo-thumb { position:relative; border-radius:10px; overflow:hidden; border:1px solid #d1d1d6; background:#eee; }
+  .photo-thumb img { width:100%; height:auto; max-height:300px; object-fit:contain; display:block; }
   .photo-thumb button { position:absolute; top:4px; right:4px; width:24px; height:24px; border-radius:50%; border:none; background:rgba(0,0,0,0.65); color:white; font-size:15px; line-height:24px; padding:0; cursor:pointer; }
   .photo-hint { font-size:12px; color:#8e8e93; margin-top:6px; }
   .suggest { position:relative; }
@@ -1047,7 +1047,7 @@
   // ---- Material label and auto summary ----
   var MATERIALS = ['3/4 Clear Crush', 'Roadbase', 'Sand', 'Topsoil', 'Other'];
   function itemList(m) {
-    var first = { material: m.material, materialOther: m.materialOther, recycled: m.recycled, qty: m.qty, unit: m.unit };
+    var first = { material: m.material, materialOther: m.materialOther, recycled: m.recycled, qty: m.qty, unit: m.unit, deliveryOnly: !!m.deliveryOnly };
     return [first].concat(m.extra || []);
   }
   function itemLabel(it) {
@@ -1071,9 +1071,12 @@
       + '<select class="xmat">' + opts + '</select>'
       + '<input type="text" class="xother" placeholder="What material is it?" style="margin-top:8px;display:' + (d.material === 'Other' ? 'block' : 'none') + ';" />'
       + '<label class="check-row" style="margin-top:8px;"><input type="checkbox" class="xrec" /> Recycled material</label>'
-      + '<div class="xrow"><input type="text" class="xqty" inputmode="decimal" placeholder="Quantity" /><select class="xunit">' + units + '</select></div>';
+      + '<div class="xrow"><input type="text" class="xqty" inputmode="decimal" placeholder="Quantity" /><select class="xunit">' + units + '</select></div>'
+      + '<label class="check-row" style="margin-top:8px;"><input type="checkbox" class="xdel" /> Delivery only</label>';
     card.querySelector('.xother').value = d.materialOther || '';
     card.querySelector('.xrec').checked = !!d.recycled;
+    card.querySelector('.xdel').checked = !!d.deliveryOnly;
+    card.querySelector('.xdel').addEventListener('change', updateSummary);
     card.querySelector('.xqty').value = d.qty != null ? d.qty : 1;
     card.querySelector('.xmat').addEventListener('change', function() {
       card.querySelector('.xother').style.display = this.value === 'Other' ? 'block' : 'none';
@@ -1090,7 +1093,8 @@
     return Array.prototype.map.call(document.querySelectorAll('#extraItems .extra-card'), function(c) {
       var mat = c.querySelector('.xmat').value;
       return { material: mat, materialOther: mat === 'Other' ? c.querySelector('.xother').value.trim() : undefined,
-               recycled: c.querySelector('.xrec').checked, qty: num(c.querySelector('.xqty').value), unit: c.querySelector('.xunit').value };
+               recycled: c.querySelector('.xrec').checked, qty: num(c.querySelector('.xqty').value), unit: c.querySelector('.xunit').value,
+               deliveryOnly: c.querySelector('.xdel').checked };
     });
   }
   function clearExtras() { document.getElementById('extraItems').innerHTML = ''; }
@@ -1103,7 +1107,7 @@
       if (m.custAddress) first += ' at ' + m.custAddress;
     } else {
       var bits = itemList(m).filter(function(it) { return it.qty > 0; }).map(function(it) {
-        return itemQtyText(it) + ' of ' + ((it.material === 'Other' && it.materialOther) ? it.materialOther + (it.recycled ? ' (Recycled)' : '') : itemLabel(it));
+        return itemQtyText(it) + ' of ' + ((it.material === 'Other' && it.materialOther) ? it.materialOther + (it.recycled ? ' (Recycled)' : '') : itemLabel(it)) + ((m.extra && m.extra.length && it.deliveryOnly) ? ' (delivery only)' : '');
       });
       first = bits.length > 1 ? bits.slice(0, -1).join(', ') + ' and ' + bits[bits.length - 1] : (bits[0] || materialLabel(m));
       if (m.custName) first += ' for ' + m.custName;
@@ -1112,7 +1116,7 @@
     parts.push(first);
     parts.push(truckText(m));
     if (m.payType) parts.push(m.payType);
-    if (!isRental(m) && m.deliveryOnly) parts.push('Delivery only');
+    if (!isRental(m) && m.deliveryOnly && !(m.extra && m.extra.length)) parts.push('Delivery only');
     if (!isRental(m) && m.shoot) parts.push(m.shootMins > 0 ? 'Shot on site ' + fmtTime(m.shootFrom) + ' to ' + fmtTime(m.shootTo) + ' (' + fmtDuration(m.shootMins) + ')' : 'Shoot on site');
     if (!isRental(m) && m.waitMin > 0) parts.push('Wait time ' + m.waitMin + ' min');
     return parts.join(' · ');
@@ -1153,7 +1157,7 @@
       r.push(['Total time', fmtDuration(m.rentalMins) + ' (' + (m.rentalMins / 60).toFixed(2) + ' hrs)']);
     } else {
       if (m.extra && m.extra.length) {
-        itemList(m).forEach(function(it, i) { r.push(['Material ' + (i + 1), itemLabel(it) + ' \u2013 ' + itemQtyText(it)]); });
+        itemList(m).forEach(function(it, i) { r.push(['Material ' + (i + 1), itemLabel(it) + ' \u2013 ' + itemQtyText(it) + (it.deliveryOnly ? ' (Delivery only)' : '')]); });
       } else {
         r.push(['Material', materialLabel(m)]);
         if (m.qty != null) r.push(['Quantity', m.qty + ' ' + plural(m.unit || 'Load', m.qty)]);
@@ -1163,7 +1167,7 @@
     if (m.driver) r.push(['Driver', m.driver]);
     r.push(['Payment', m.payType]);
     if (!rental) {
-      if (m.deliveryOnly) r.push(['Delivery only', 'Yes']);
+      if (m.deliveryOnly && !(m.extra && m.extra.length)) r.push(['Delivery only', 'Yes']);
       if (m.shoot) r.push(['Shoot on site', m.shootMins > 0 ? fmtTime(m.shootFrom) + ' to ' + fmtTime(m.shootTo) + ' (' + fmtDuration(m.shootMins) + ')' : 'Yes']);
       if (m.waitMin > 0) r.push(['Wait time', m.waitMin + ' min']);
     }
@@ -1992,7 +1996,7 @@
           lines.push([
             r.memo_no, r.memo_date, rental ? 'Hourly rental' : 'Delivery', r.cust_name, customerKnown(r.cust_name) ? '' : 'Yes', r.cust_address, m.custPhone, m.custEmail, m.driver,
             i + 1, (it.material === 'Other' && it.materialOther) ? it.materialOther : it.material, it.recycled ? 'Yes' : 'No', it.qty, normUnit(it.unit),
-            truckLabel(m.truck), m.subhauler, m.payType, (!rental && m.deliveryOnly) ? 'Yes' : '', (!rental && m.shoot) ? 'Yes' : '', (!rental && m.shoot) ? m.shootFrom : '', (!rental && m.shoot) ? m.shootTo : '', (!rental && m.shoot) ? m.shootMins : '', m.waitMin || '',
+            truckLabel(m.truck), m.subhauler, m.payType, (!rental && it.deliveryOnly) ? 'Yes' : '', (!rental && m.shoot && i === 0) ? 'Yes' : '', (!rental && m.shoot && i === 0) ? m.shootFrom : '', (!rental && m.shoot && i === 0) ? m.shootTo : '', (!rental && m.shoot && i === 0) ? m.shootMins : '', i === 0 ? (m.waitMin || '') : '',
             rental ? m.rentalFrom : '', rental ? m.rentalTo : '', rental ? (m.rentalMins / 60).toFixed(2) : '',
             m.summary, m.notes, r.status, r.void_reason, r.email_sent_at ? 'Yes' : 'No', m.hasSignature ? 'Yes' : 'No', m.photoCount || 0, r.created_at
           ].map(csvCell).join(','));
