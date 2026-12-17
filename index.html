@@ -610,6 +610,8 @@
           <div class="field-group"><label class="field-label">To</label><input type="date" id="expTo" /></div>
         </div>
         <button class="btn-primary" onclick="exportMemos()" id="expBtn">Download spreadsheet</button>
+        <button class="btn-secondary" onclick="exportPhotos()" id="expPhotoBtn" style="margin-top:10px;">Download slip photos (ZIP)</button>
+        <p class="hint">The ZIP has every material slip photo (and signature) for the same dates, named by memo number and customer. The spreadsheet lists the matching file names in its Photo files column.</p>
         <p class="hint" id="expStatus"></p>
       </div>
     </div>
@@ -1970,6 +1972,95 @@
     var s = String(v);
     return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   }
+  async function fetchMemoRows(from, to) {
+    var all = [], off = 0;
+    for (;;) {
+      var res = await sb('/rest/v1/memos?select=*&memo_date=gte.' + from + '&memo_date=lte.' + to + '&order=memo_no.asc&limit=1000&offset=' + off);
+      var page = await res.json().catch(function() { return null; });
+      if (!res.ok || !Array.isArray(page)) throw httpErr(res, page);
+      all = all.concat(page);
+      if (page.length < 1000) break;
+      off += 1000;
+    }
+    return all;
+  }
+  function fileBase(r) {
+    var c = String(r.cust_name || '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+    return padNum(r.memo_no) + (c ? '_' + c : '');
+  }
+  function slipNames(r, m) {
+    var out = [];
+    for (var i = 1; i <= (m.photoCount || 0); i++) out.push(fileBase(r) + '_slip' + i + '.jpg');
+    return out;
+  }
+  // Minimal ZIP writer (no compression: the photos are already JPEG)
+  var crcTable = null;
+  function crc32(u8) {
+    if (!crcTable) { crcTable = new Uint32Array(256); for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); crcTable[n] = c >>> 0; } }
+    var crc = 0xFFFFFFFF;
+    for (var i = 0; i < u8.length; i++) crc = crcTable[(crc ^ u8[i]) & 0xFF] ^ (crc >>> 8);
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+  function zipBlob(files) {
+    var enc = new TextEncoder(), parts = [], central = [], offset = 0, d = new Date();
+    var dosTime = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+    var dosDate = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+    files.forEach(function(f) {
+      var name = enc.encode(f.name), crc = crc32(f.data), size = f.data.length;
+      var h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+      h.setUint16(10, dosTime, true); h.setUint16(12, dosDate, true); h.setUint32(14, crc, true); h.setUint32(18, size, true); h.setUint32(22, size, true);
+      h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
+      parts.push(h.buffer, name, f.data);
+      var c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true);
+      c.setUint16(12, dosTime, true); c.setUint16(14, dosDate, true); c.setUint32(16, crc, true); c.setUint32(20, size, true); c.setUint32(24, size, true);
+      c.setUint16(28, name.length, true); c.setUint32(42, offset, true);
+      central.push(c.buffer, name);
+      offset += 30 + name.length + size;
+    });
+    var cdSize = central.reduce(function(a, x) { return a + (x.byteLength || x.length); }, 0);
+    var e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cdSize, true); e.setUint32(16, offset, true);
+    return new Blob(parts.concat(central, [e.buffer]), { type: 'application/zip' });
+  }
+  async function exportPhotos() {
+    var from = document.getElementById('expFrom').value, to = document.getElementById('expTo').value;
+    var st = document.getElementById('expStatus'), btn = document.getElementById('expPhotoBtn');
+    if (!from || !to) { st.textContent = 'Pick a From and To date.'; return; }
+    if (!navigator.onLine) { st.textContent = 'You need signal to export.'; return; }
+    btn.disabled = true; st.textContent = 'Getting memos...';
+    try {
+      var rows = await fetchMemoRows(from, to), jobs = [], used = {};
+      rows.forEach(function(r) {
+        var m = rowToMemo(r), base = fileBase(r);
+        for (var i = 1; i <= (m.photoCount || 0); i++) jobs.push({ path: r.id + '/slip-' + i + '.jpg', name: base + '_slip' + i + '.jpg' });
+        if (m.hasSignature) jobs.push({ path: r.id + '/sig.png', name: base + '_signature.png' });
+      });
+      if (!jobs.length) { st.textContent = 'No photos found for those dates.'; return; }
+      var files = [], done = 0, missing = 0, next = 0;
+      async function worker() {
+        while (next < jobs.length) {
+          var j = jobs[next++];
+          try {
+            var res = await sb('/storage/v1/object/authenticated/memo-files/' + j.path);
+            if (res.ok) files.push({ name: j.name, data: new Uint8Array(await res.arrayBuffer()) }); else missing++;
+          } catch (e) { missing++; }
+          done++; st.textContent = 'Downloading photos ' + done + ' of ' + jobs.length + '...';
+        }
+      }
+      await Promise.all([worker(), worker(), worker(), worker()]);
+      if (!files.length) { st.textContent = 'Could not download any photos.'; return; }
+      files.sort(function(a, b) { return a.name < b.name ? -1 : 1; });
+      var blob = zipBlob(files), a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'ApexSlinger-photos-' + from + '-to-' + to + '.zip';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function() { URL.revokeObjectURL(a.href); }, 10000);
+      st.textContent = files.length + ' file(s) downloaded' + (missing ? ', ' + missing + ' could not be found.' : '.');
+    } catch (e) {
+      st.textContent = 'Could not export: ' + (e.network ? 'no signal.' : (e.message || 'error'));
+    } finally { btn.disabled = false; }
+  }
   async function exportMemos() {
     var from = document.getElementById('expFrom').value, to = document.getElementById('expTo').value;
     var st = document.getElementById('expStatus'), btn = document.getElementById('expBtn');
@@ -1978,16 +2069,8 @@
     btn.disabled = true; st.textContent = 'Getting memos...';
     await loadCustomers();
     try {
-      var all = [], off = 0;
-      for (;;) {
-        var res = await sb('/rest/v1/memos?select=*&memo_date=gte.' + from + '&memo_date=lte.' + to + '&order=memo_no.asc&limit=1000&offset=' + off);
-        var page = await res.json().catch(function() { return null; });
-        if (!res.ok || !Array.isArray(page)) throw httpErr(res, page);
-        all = all.concat(page);
-        if (page.length < 1000) break;
-        off += 1000;
-      }
-      var head = ['Memo No','Date','Type','Customer','New customer','Address','Phone','Email','Driver','Line','Material','Recycled','Quantity','Unit','Truck','Subhauler','Payment','Delivery only','Shoot on site','Shoot from','Shoot to','Shoot minutes','Wait min','Rental from','Rental to','Rental hours','Summary','Notes','Status','Void reason','Emailed','Signed','Photos','Created'];
+      var all = await fetchMemoRows(from, to);
+      var head = ['Memo No','Date','Type','Customer','New customer','Address','Phone','Email','Driver','Line','Material','Recycled','Quantity','Unit','Truck','Subhauler','Payment','Delivery only','Shoot on site','Shoot from','Shoot to','Shoot minutes','Wait min','Rental from','Rental to','Rental hours','Summary','Notes','Status','Void reason','Emailed','Signed','Photos','Photo files','Created'];
       var lines = [head.map(csvCell).join(',')];
       all.forEach(function(r) {
         var m = rowToMemo(r), rental = isRental(m);
@@ -1998,7 +2081,7 @@
             i + 1, (it.material === 'Other' && it.materialOther) ? it.materialOther : it.material, it.recycled ? 'Yes' : 'No', it.qty, normUnit(it.unit),
             truckLabel(m.truck), m.subhauler, m.payType, (!rental && it.deliveryOnly) ? 'Yes' : '', (!rental && m.shoot && i === 0) ? 'Yes' : '', (!rental && m.shoot && i === 0) ? m.shootFrom : '', (!rental && m.shoot && i === 0) ? m.shootTo : '', (!rental && m.shoot && i === 0) ? m.shootMins : '', i === 0 ? (m.waitMin || '') : '',
             rental ? m.rentalFrom : '', rental ? m.rentalTo : '', rental ? (m.rentalMins / 60).toFixed(2) : '',
-            m.summary, m.notes, r.status, r.void_reason, r.email_sent_at ? 'Yes' : 'No', m.hasSignature ? 'Yes' : 'No', m.photoCount || 0, r.created_at
+            m.summary, m.notes, r.status, r.void_reason, r.email_sent_at ? 'Yes' : 'No', m.hasSignature ? 'Yes' : 'No', m.photoCount || 0, i === 0 ? slipNames(r, m).join('; ') : '', r.created_at
           ].map(csvCell).join(','));
         });
       });
