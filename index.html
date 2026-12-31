@@ -77,6 +77,9 @@
 
   /* BANNERS */
 
+  .tab { position:relative; }
+  .tab-dot { display:none; position:absolute; top:6px; right:calc(50% - 20px); width:9px; height:9px; border-radius:50%; background:#C0392B; border:1.5px solid #fff; }
+  .tab-dot.show { display:block; }
   .pt-banner { border-radius:12px; padding:12px 14px; margin-bottom:14px; background:#fff6dd; border:1px solid #efd58a; color:#7a5200; font-size:13px; line-height:1.45; display:none; }
   .pt-banner.show { display:block; }
   .pt-banner.done { background:#e8f8ee; border-color:rgba(26,110,54,0.25); color:#1a6e36; }
@@ -280,6 +283,10 @@
       <svg viewBox="0 0 24 24"><polyline points="12 8 12 12 14 14"/><path d="M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5"/></svg>
       History
     </div>
+    <div class="tab" onclick="showTab('pretrip')" id="tab-pretrip">
+      <svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+      Pre trip<span class="tab-dot" id="ptDot"></span>
+    </div>
     <div class="tab" onclick="showTab('settings')" id="tab-settings">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       Settings
@@ -288,7 +295,6 @@
 
   <!-- FORM PANEL -->
   <div class="panel active" id="panel-form">
-    <div class="pt-banner" id="ptBanner"></div>
     <div class="banner info" id="editBanner">
       <svg viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
       <span id="editMsg">Editing memo</span>
@@ -512,7 +518,11 @@
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
       <span>Please fill in all required fields.</span>
     </div>
-    <button type="button" class="pt-back" onclick="showTab('form')">&lsaquo; Back</button>
+    <div class="banner success" id="ptSuccess">
+      <svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+      <span>Pre trip saved.</span>
+    </div>
+    <div class="pt-banner" id="ptBanner"></div>
     <div class="section-title" style="margin-top:0;">Pre trip inspection</div>
     <p class="hint" style="margin-top:0;">Do the walk around before the first trip of the day. Enter the time you started and the time you left the yard.</p>
     <div class="field-group"><label class="field-label">Date <span class="req">*</span></label><input type="date" id="ptDate" /></div>
@@ -1023,7 +1033,7 @@
       var tb = document.getElementById('tab-' + t); if (tb) tb.classList.remove('active');
     });
     document.getElementById('panel-' + name).classList.add('active');
-    document.getElementById('tab-' + (name === 'pretrip' ? 'form' : name)).classList.add('active');
+    document.getElementById('tab-' + name).classList.add('active');
     window.scrollTo(0, 0);
   }
 
@@ -2405,16 +2415,18 @@
     return pretrips.filter(function(r) { return r.driverId === session.user_id && r.date === t; });
   }
   function updatePtBanner() {
-    var el = document.getElementById('ptBanner');
-    if (!session || !profile) { el.className = 'pt-banner'; return; }
+    var el = document.getElementById('ptBanner'), dot = document.getElementById('ptDot');
+    if (!session || !profile) { el.className = 'pt-banner'; dot.classList.remove('show'); return; }
     var mine = ptMineToday();
+    dot.classList.toggle('show', !mine.length && !isAdmin());
     if (!mine.length) {
       el.className = 'pt-banner show';
-      el.innerHTML = '<b>Pre trip inspection not done today</b>Do it before the truck leaves the yard.<button type="button" onclick="openPretrip()">Start pre trip</button>';
+      el.innerHTML = '<b>Not done today</b>Fill in the form below before the truck leaves the yard.';
     } else {
-      var last = mine[mine.length - 1];
       el.className = 'pt-banner show done';
-      el.innerHTML = '<b>Pre trip done</b>' + escHtml(truckLabel(last.truck)) + ', ' + escHtml(fmtTime(last.start)) + ' to ' + escHtml(fmtTime(last.depart)) + (last.result === 'defects' ? ' (defects reported)' : '') + (last.synced ? '' : ' &middot; will upload when you have signal') + '<button type="button" onclick="openPretrip()">Add another truck</button>';
+      el.innerHTML = '<b>Done today</b>' + mine.map(function(r) {
+        return escHtml(truckLabel(r.truck)) + ', ' + escHtml(fmtTime(r.start)) + ' to ' + escHtml(fmtTime(r.depart)) + (r.result === 'defects' ? ' (defects reported)' : '') + (r.synced ? '' : ' &middot; will upload when you have signal');
+      }).join('<br>') + '<br><span style="opacity:.85">Changing trucks? Add another below.</span>';
     }
   }
   function ptRowFor(r) {
@@ -2497,7 +2509,8 @@
     function end() { drawing = false; }
     c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
   })();
-  function openPretrip() {
+  var ptDirty = false;
+  function ptReset() {
     hideBanner('ptError');
     document.getElementById('ptDate').value = localDate();
     ptTruck = ''; ptResult = '';
@@ -2506,9 +2519,15 @@
     document.getElementById('ptStart').value = ptNowTime();
     document.getElementById('ptDepart').value = '';
     ptPickResult(''); document.getElementById('ptNotes').value = '';
-    showTab('pretrip');
-    ptInitSig();
+    ptInitSig(); ptDirty = false;
   }
+  function ptPrepare() {
+    updatePtBanner();
+    if (!ptDirty) ptReset(); else if (!ptSigDrawn) ptInitSig();
+  }
+  document.getElementById('panel-pretrip').addEventListener('input', function() { ptDirty = true; });
+  document.getElementById('panel-pretrip').addEventListener('click', function(e) { if (e.target.closest('.pt-chip') || e.target.closest('.pt-time button')) ptDirty = true; });
+  document.getElementById('ptSig').addEventListener('pointerdown', function() { ptDirty = true; });
   function ptSigData() {
     var c = document.getElementById('ptSig'), t = document.createElement('canvas');
     t.width = 400; t.height = Math.round(400 * c.height / c.width);
@@ -2530,7 +2549,7 @@
     pretrips.push({ clientId: uuid(), driverId: session.user_id, driverName: (profile && profile.full_name) || '', date: date, truck: ptTruck, start: st, depart: dp, result: ptResult, notes: notes, sig: ptSigData(), synced: false });
     ptPersist();
     try { localStorage.setItem('apexTruck', ptTruck); } catch (x) {}
-    showTab('form'); updatePtBanner();
+    ptReset(); updatePtBanner(); showBanner('ptSuccess', 'Pre trip saved.', 4000); window.scrollTo(0, 0);
     ptSync();
   }
   function ptFmtRow(r) { return { date: r.trip_date, driver: r.driver_name, truck: truckLabel(r.truck), start: (r.start_time || '').slice(0, 5), depart: (r.depart_time || '').slice(0, 5) }; }
@@ -2580,7 +2599,7 @@
   }
 
   var _showTab = showTab;
-  showTab = function(name) { _showTab(name); if (name === 'history') refreshRemote(); if (name === 'form') updatePtBanner(); if (name === 'settings') ptLoadRecent(); };
+  showTab = function(name) { _showTab(name); if (name === 'history') refreshRemote(); if (name === 'pretrip') ptPrepare(); if (name === 'settings') ptLoadRecent(); };
   (function boot() {
     if (session && profile && profile.active !== false) startApp();
     else showLogin('');
