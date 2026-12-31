@@ -2406,7 +2406,7 @@
   }
   function updatePtBanner() {
     var el = document.getElementById('ptBanner');
-    if (!session || !profile || isAdmin()) { el.className = 'pt-banner'; return; }
+    if (!session || !profile) { el.className = 'pt-banner'; return; }
     var mine = ptMineToday();
     if (!mine.length) {
       el.className = 'pt-banner show';
@@ -2435,7 +2435,7 @@
     } catch (e) {} finally { ptSyncing = false; }
   }
   async function ptRefreshToday() {
-    if (!session || !navigator.onLine || isAdmin()) return;
+    if (!session || !navigator.onLine) return;
     try {
       var t = localDate();
       var res = await sb('/rest/v1/pretrips?select=client_id,driver_id,driver_name,trip_date,truck,start_time,depart_time,result,notes&driver_id=eq.' + session.user_id + '&trip_date=eq.' + t);
