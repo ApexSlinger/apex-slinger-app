@@ -43,7 +43,7 @@
   .field-group { margin-bottom: 12px; }
   .field-label { font-size: 12px; font-weight: 500; color: #3c3c43; margin-bottom: 5px; display: block; }
   .field-label .req { color: #C0392B; }
-  input[type="text"], input[type="tel"], input[type="email"], input[type="date"], input[type="time"], input[type="password"], select, textarea {
+  input[type="text"], input[type="tel"], input[type="email"], input[type="date"], input[type="time"], input[type="number"], input[type="password"], select, textarea {
     width: 100%; background: white; border: 1px solid #d1d1d6; border-radius: 10px;
     padding: 10px 13px; font-size: 15px; font-family: inherit; color: #1c1c1e;
     outline: none; -webkit-appearance: none; appearance: none;
@@ -80,6 +80,17 @@
   .tab { position:relative; }
   .tab-dot { display:none; position:absolute; top:6px; right:calc(50% - 20px); width:9px; height:9px; border-radius:50%; background:#C0392B; border:1.5px solid #fff; }
   .tab-dot.show { display:block; }
+
+  .pt-items { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .pt-item { display:flex; align-items:center; gap:8px; background:white; border:1.5px solid #d1d1d6; border-radius:10px; padding:9px 8px; font-size:13px; color:#3c3c43; cursor:pointer; line-height:1.2; user-select:none; }
+  .pt-item::before { content:''; flex:0 0 16px; height:16px; border:1.5px solid #b0b0b6; border-radius:4px; background:#fff; }
+  .pt-item.on { border-color:#C0392B; background:#fef5f4; color:#C0392B; font-weight:600; }
+  .pt-item.on::before { background:#C0392B; border-color:#C0392B; box-shadow:inset 0 0 0 2px #fff; }
+  .pt-entry { padding:8px 0; border-top:1px solid rgba(0,0,0,0.08); }
+  .pt-entry:first-of-type { border-top:none; }
+  .pt-entry button { margin-top:6px; padding:9px; font-size:14px; }
+  .pt-banner:not(.done) .pt-entry button { background:#C0392B; color:#fff; }
+  .pt-sub { font-weight:400; color:#8e8e93; font-size:12px; }
   .pt-banner { border-radius:12px; padding:12px 14px; margin-bottom:14px; background:#fff6dd; border:1px solid #efd58a; color:#7a5200; font-size:13px; line-height:1.45; display:none; }
   .pt-banner.show { display:block; }
   .pt-banner.done { background:#e8f8ee; border-color:rgba(26,110,54,0.25); color:#1a6e36; }
@@ -520,46 +531,78 @@
     </div>
     <div class="banner success" id="ptSuccess">
       <svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-      <span>Pre trip saved.</span>
+      <span>Saved.</span>
     </div>
     <div class="pt-banner" id="ptBanner"></div>
-    <div class="section-title" style="margin-top:0;">Pre trip inspection</div>
-    <p class="hint" style="margin-top:0;">Do the walk around before the first trip of the day. Enter the time you started and the time you left the yard.</p>
-    <div class="field-group"><label class="field-label">Date <span class="req">*</span></label><input type="date" id="ptDate" /></div>
-    <div class="field-group">
-      <label class="field-label">Truck <span class="req">*</span></label>
-      <div class="pt-grid" id="ptTrucks">
-        <div class="pt-chip" data-truck="1" onclick="ptPickTruck(this)">Truck 1</div>
-        <div class="pt-chip" data-truck="2" onclick="ptPickTruck(this)">Truck 2</div>
-        <div class="pt-chip" data-truck="3" onclick="ptPickTruck(this)">Truck 3</div>
-        <div class="pt-chip" data-truck="4" onclick="ptPickTruck(this)">Truck 4</div>
-        <div class="pt-chip" data-truck="Dump" onclick="ptPickTruck(this)">Dump Truck</div>
-        <div class="pt-chip" data-truck="Other" onclick="ptPickTruck(this)">Other Truck</div>
+
+    <div id="ptPostBox" style="display:none;">
+      <div class="section-title" style="margin-top:0;">Post trip inspection</div>
+      <p class="hint" style="margin-top:0;" id="ptPostTitle"></p>
+      <div class="field-group"><label class="field-label">Post trip time <span class="req">*</span></label>
+        <div class="pt-time"><input type="time" id="ptpTime" /><button type="button" onclick="ptNow('ptpTime')">Now</button></div></div>
+      <div class="field-group">
+        <label class="field-label">Result <span class="req">*</span></label>
+        <div class="two-col">
+          <div class="pt-chip good" id="ptpOk" onclick="ptpPick('ok')">No defects</div>
+          <div class="pt-chip" id="ptpBad" onclick="ptpPick('defects')">Defects found</div>
+        </div>
       </div>
+      <div class="field-group">
+        <label class="field-label">Remarks <span id="ptpNotesReq" class="req" style="display:none;">*</span> <span class="pt-sub">(describe any defect)</span></label>
+        <textarea id="ptpNotes" rows="3" placeholder="Leave blank if no defects"></textarea>
+      </div>
+      <div class="section-title">Driver signature</div>
+      <div class="sig-wrap">
+        <canvas id="ptpSig"></canvas>
+        <div class="sig-bar"><span id="ptpSigHint">Driver signs above with a finger</span><button type="button" onclick="padInit('ptpSig')">Clear</button></div>
+      </div>
+      <button class="btn-primary" onclick="ptPostSubmit()" style="margin-top:16px;"><span>Save post trip</span></button>
+      <button class="btn-secondary" onclick="ptClosePost()" style="margin-top:10px;"><span>Cancel</span></button>
     </div>
-    <div class="two-col">
-      <div class="field-group"><label class="field-label">Start time <span class="req">*</span></label>
-        <div class="pt-time"><input type="time" id="ptStart" /><button type="button" onclick="ptNow('ptStart')">Now</button></div></div>
-      <div class="field-group"><label class="field-label">Departure time <span class="req">*</span></label>
-        <div class="pt-time"><input type="time" id="ptDepart" /><button type="button" onclick="ptNow('ptDepart')">Now</button></div></div>
-    </div>
-    <div class="field-group">
-      <label class="field-label">Result <span class="req">*</span></label>
+
+    <div id="ptPreForm">
+      <div class="section-title" style="margin-top:0;">Pre trip inspection</div>
+      <p class="hint" style="margin-top:0;">Do the walk around before the first trip of the day.</p>
+      <div class="field-group"><label class="field-label">Date <span class="req">*</span></label><input type="date" id="ptDate" /></div>
+      <div class="field-group">
+        <label class="field-label">Truck <span class="req">*</span></label>
+        <div class="pt-grid" id="ptTrucks">
+          <div class="pt-chip" data-truck="1" onclick="ptPickTruck(this)">Truck 1</div>
+          <div class="pt-chip" data-truck="2" onclick="ptPickTruck(this)">Truck 2</div>
+          <div class="pt-chip" data-truck="3" onclick="ptPickTruck(this)">Truck 3</div>
+          <div class="pt-chip" data-truck="4" onclick="ptPickTruck(this)">Truck 4</div>
+          <div class="pt-chip" data-truck="Dump" onclick="ptPickTruck(this)">Dump Truck</div>
+          <div class="pt-chip" data-truck="Other" onclick="ptPickTruck(this)">Other Truck</div>
+        </div>
+      </div>
       <div class="two-col">
-        <div class="pt-chip good" id="ptOk" onclick="ptPickResult('ok')">No defects</div>
-        <div class="pt-chip" id="ptBad" onclick="ptPickResult('defects')">Defects found</div>
+        <div class="field-group"><label class="field-label">Odometer (km) <span class="req">*</span></label><input type="number" inputmode="numeric" min="0" step="1" id="ptOdo" placeholder="e.g. 245890" /></div>
+        <div class="field-group"><label class="field-label">Engine hours <span class="req">*</span></label><input type="number" inputmode="decimal" min="0" step="0.1" id="ptHours" placeholder="e.g. 6120.5" /></div>
       </div>
+      <div class="field-group"><label class="field-label">Pre trip time <span class="req">*</span></label>
+        <div class="pt-time"><input type="time" id="ptStart" /><button type="button" onclick="ptNow('ptStart')">Now</button></div></div>
+      <div class="field-group">
+        <label class="field-label">Result <span class="req">*</span></label>
+        <div class="two-col">
+          <div class="pt-chip good" id="ptOk" onclick="ptPickResult('ok')">No defects</div>
+          <div class="pt-chip" id="ptBad" onclick="ptPickResult('defects')">Defects found</div>
+        </div>
+      </div>
+      <div class="field-group">
+        <label class="field-label">Inspection items <span class="pt-sub">tap any item with a defect</span></label>
+        <div class="pt-items" id="ptItems"></div>
+      </div>
+      <div class="field-group" id="ptNotesWrap">
+        <label class="field-label">Remarks <span id="ptNotesReq" class="req" style="display:none;">*</span> <span class="pt-sub">(describe the defects)</span></label>
+        <textarea id="ptNotes" rows="3" placeholder="Leave blank if no defects"></textarea>
+      </div>
+      <div class="section-title">Driver signature</div>
+      <div class="sig-wrap">
+        <canvas id="ptSig"></canvas>
+        <div class="sig-bar"><span id="ptSigHint">Driver signs above with a finger</span><button type="button" onclick="padInit('ptSig')">Clear</button></div>
+      </div>
+      <button class="btn-primary" onclick="ptSubmit()" id="ptSaveBtn" style="margin-top:16px;"><span>Save pre trip</span></button>
     </div>
-    <div class="field-group" id="ptNotesWrap">
-      <label class="field-label">Defects <span id="ptNotesReq" class="req" style="display:none;">*</span> <span style="font-weight:400;color:#8e8e93;">(describe anything wrong)</span></label>
-      <textarea id="ptNotes" rows="3" placeholder="Leave blank if no defects"></textarea>
-    </div>
-    <div class="section-title">Driver signature</div>
-    <div class="sig-wrap">
-      <canvas id="ptSig"></canvas>
-      <div class="sig-bar"><span id="ptSigHint">Driver signs above with a finger</span><button type="button" onclick="ptClearSig()">Clear</button></div>
-    </div>
-    <button class="btn-primary" onclick="ptSubmit()" id="ptSaveBtn" style="margin-top:16px;"><span>Save pre trip</span></button>
   </div>
 
   <!-- PREVIEW PANEL -->
@@ -2404,16 +2447,69 @@
   }
 
   // ---- Pre trip inspection ----
+  var PT_ITEMS = ['Air Compressor','Air Lines','Axles','Battery(s)','Belts/Hoses','Body/Frame','Brakes, Adjustment','Brakes, Service System','Brakes, Parking System','Charging System','Clutch','Cooling System','Coupling Devices','Doors/Compartment','Drive Lines','Emergency Equipment','Engine','Exhaust System','Fuel System','Fuel Tanks','Heat/Defrost','Horns','Lights/Reflectors','Load Security Devices','Lubrication System(s)','Mirrors','Mud Flaps','Oil Pressure','Recording Device(s)','Seats','Suspension','Steering Mechanism','Transmission(s)','Wheels/Tires/Studs','Windows/Visibility','W/Wipers/Washers','Other'];
   var pretrips = [];
   try { pretrips = JSON.parse(localStorage.getItem('apexPretrips') || '[]'); } catch (e) { pretrips = []; }
-  var ptTruck = '', ptResult = '', ptSigDrawn = false;
+  var ptTruck = '', ptResult = '', ptpResult = '', ptPostId = '', ptDirty = false, pads = {};
   function ptPersist() { try { localStorage.setItem('apexPretrips', JSON.stringify(pretrips)); } catch (e) {} }
   function ptNowTime() { var d = new Date(); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+  function ptNow(id) { document.getElementById(id).value = ptNowTime(); if (id !== 'ptpTime') ptDirty = true; }
   function ptMineToday() {
     if (!session) return [];
     var t = localDate();
     return pretrips.filter(function(r) { return r.driverId === session.user_id && r.date === t; });
   }
+  function ptNum(n) { return Number(n).toLocaleString('en-CA', { maximumFractionDigits: 1 }); }
+
+  // signature pads (pre trip and post trip)
+  function padInit(id) {
+    var c = document.getElementById(id), r = c.getBoundingClientRect();
+    if (!r.width) return;
+    c.width = Math.round(r.width * 2); c.height = Math.round(r.height * 2);
+    var ctx = c.getContext('2d');
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.lineWidth = 3.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#14213d';
+    pads[id] = false; document.getElementById(id + 'Hint').textContent = 'Driver signs above with a finger';
+  }
+  function padData(id) {
+    var c = document.getElementById(id), t = document.createElement('canvas');
+    t.width = 400; t.height = Math.round(400 * c.height / c.width);
+    var x = t.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, t.width, t.height); x.drawImage(c, 0, 0, t.width, t.height);
+    return t.toDataURL('image/png');
+  }
+  function padBind(id) {
+    var c = document.getElementById(id), drawing = false, last = null;
+    function pos(e) { var r = c.getBoundingClientRect(); return { x: (e.clientX - r.left) * (c.width / r.width), y: (e.clientY - r.top) * (c.height / r.height) }; }
+    c.addEventListener('pointerdown', function(e) {
+      e.preventDefault(); drawing = true; last = pos(e); ptDirty = true;
+      try { c.setPointerCapture(e.pointerId); } catch (x) {}
+      var ctx = c.getContext('2d'); ctx.beginPath(); ctx.arc(last.x, last.y, 1.5, 0, 6.3); ctx.fill();
+    });
+    c.addEventListener('pointermove', function(e) {
+      if (!drawing) return; e.preventDefault();
+      var p = pos(e), ctx = c.getContext('2d');
+      ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke();
+      last = p; pads[id] = true; document.getElementById(id + 'Hint').textContent = 'Signed';
+    });
+    function end() { drawing = false; }
+    c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
+  }
+  padBind('ptSig'); padBind('ptpSig');
+
+  // checklist tiles
+  (function() {
+    var box = document.getElementById('ptItems');
+    box.innerHTML = PT_ITEMS.map(function(n, i) { return '<div class="pt-item" data-i="' + i + '" role="checkbox" aria-checked="false" tabindex="0">' + escHtml(n) + '</div>'; }).join('');
+    function toggle(el) {
+      el.classList.toggle('on'); el.setAttribute('aria-checked', el.classList.contains('on') ? 'true' : 'false'); ptDirty = true;
+      if (box.querySelector('.pt-item.on') && ptResult !== 'defects') ptPickResult('defects');
+    }
+    box.addEventListener('click', function(e) { var el = e.target.closest('.pt-item'); if (el) toggle(el); });
+    box.addEventListener('keydown', function(e) { var el = e.target.closest('.pt-item'); if (el && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); toggle(el); } });
+  })();
+  function ptCheckedItems() { return Array.prototype.map.call(document.querySelectorAll('#ptItems .pt-item.on'), function(el) { return PT_ITEMS[+el.dataset.i]; }); }
+
+  // today box
   function updatePtBanner() {
     var el = document.getElementById('ptBanner'), dot = document.getElementById('ptDot');
     if (!session || !profile) { el.className = 'pt-banner'; dot.classList.remove('show'); return; }
@@ -2421,16 +2517,26 @@
     dot.classList.toggle('show', !mine.length && !isAdmin());
     if (!mine.length) {
       el.className = 'pt-banner show';
-      el.innerHTML = '<b>Not done today</b>Fill in the form below before the truck leaves the yard.';
-    } else {
-      el.className = 'pt-banner show done';
-      el.innerHTML = '<b>Done today</b>' + mine.map(function(r) {
-        return escHtml(truckLabel(r.truck)) + ', ' + escHtml(fmtTime(r.start)) + ' to ' + escHtml(fmtTime(r.depart)) + (r.result === 'defects' ? ' (defects reported)' : '') + (r.synced ? '' : ' &middot; will upload when you have signal');
-      }).join('<br>') + '<br><span style="opacity:.85">Changing trucks? Add another below.</span>';
+      el.innerHTML = '<b>Not done today</b>Fill in the pre trip form below before the truck leaves the yard.';
+      return;
     }
+    var pending = mine.some(function(r) { return !r.post; });
+    el.className = 'pt-banner show' + (pending ? '' : ' done');
+    el.innerHTML = '<b>' + (pending ? 'Pre trip done. Post trip still to do' : 'Pre trip and post trip done') + '</b>' + mine.map(function(r) {
+      var line = escHtml(truckLabel(r.truck)) + ' &middot; pre trip ' + escHtml(fmtTime(r.start)) + (r.result === 'defects' ? ' (defects)' : '');
+      if (r.post) line += ' &middot; post trip ' + escHtml(fmtTime(r.post.time)) + (r.post.result === 'defects' ? ' (defects)' : '');
+      if (!r.synced) line += ' &middot; <span class="pt-sub">uploads when you have signal</span>';
+      return '<div class="pt-entry">' + line + (r.post ? '' : '<button type="button" onclick="ptOpenPost(\'' + r.clientId + '\')">Do post trip for ' + escHtml(truckLabel(r.truck)) + '</button>') + '</div>';
+    }).join('');
   }
+
+  // sync
   function ptRowFor(r) {
-    return { client_id: r.clientId, driver_id: r.driverId, driver_name: r.driverName, trip_date: r.date, truck: r.truck, start_time: r.start, depart_time: r.depart, result: r.result, notes: r.notes || '', signature: r.sig || null };
+    var po = r.post || null;
+    return { client_id: r.clientId, driver_id: r.driverId, driver_name: r.driverName, trip_date: r.date, truck: r.truck,
+      odometer_km: r.odometer == null ? null : r.odometer, engine_hours: r.hours == null ? null : r.hours,
+      start_time: r.start, depart_time: r.depart || null, result: r.result, defect_items: r.items || [], notes: r.notes || '', signature: r.sig || null,
+      post_time: po ? po.time : null, post_result: po ? po.result : null, post_notes: po ? (po.notes || '') : null, post_signature: po ? (po.sig || null) : null };
   }
   var ptSyncing = false;
   async function ptSync() {
@@ -2450,12 +2556,14 @@
     if (!session || !navigator.onLine) return;
     try {
       var t = localDate();
-      var res = await sb('/rest/v1/pretrips?select=client_id,driver_id,driver_name,trip_date,truck,start_time,depart_time,result,notes&driver_id=eq.' + session.user_id + '&trip_date=eq.' + t);
+      var res = await sb('/rest/v1/pretrips?select=client_id,driver_id,driver_name,trip_date,truck,odometer_km,engine_hours,start_time,result,defect_items,notes,post_time,post_result,post_notes&driver_id=eq.' + session.user_id + '&trip_date=eq.' + t);
       if (!res.ok) return;
       var rows = await res.json();
       rows.forEach(function(r) {
-        if (pretrips.some(function(x) { return x.clientId === r.client_id; })) return;
-        pretrips.push({ clientId: r.client_id, driverId: r.driver_id, driverName: r.driver_name, date: r.trip_date, truck: r.truck, start: (r.start_time || '').slice(0, 5), depart: (r.depart_time || '').slice(0, 5), result: r.result, notes: r.notes, synced: true });
+        var post = r.post_time ? { time: r.post_time.slice(0, 5), result: r.post_result, notes: r.post_notes } : null;
+        var ex = pretrips.filter(function(x) { return x.clientId === r.client_id; })[0];
+        if (ex) { if (ex.synced && !ex.post && post) ex.post = post; return; }
+        pretrips.push({ clientId: r.client_id, driverId: r.driver_id, driverName: r.driver_name, date: r.trip_date, truck: r.truck, odometer: r.odometer_km, hours: r.engine_hours, start: (r.start_time || '').slice(0, 5), items: r.defect_items || [], result: r.result, notes: r.notes, post: post, synced: true });
       });
       var cutoff = new Date(Date.now() - 3 * 86400000); var cut = cutoff.getFullYear() + '-' + ('0' + (cutoff.getMonth() + 1)).slice(-2) + '-' + ('0' + cutoff.getDate()).slice(-2);
       pretrips = pretrips.filter(function(r) { return !r.synced || r.date >= cut; });
@@ -2470,6 +2578,7 @@
   window.addEventListener('online', function() { if (session) ptSync().then(ptRefreshToday); });
   document.addEventListener('visibilitychange', function() { if (!document.hidden) updatePtBanner(); });
 
+  // pre trip form
   function ptPickTruck(el) {
     ptTruck = el.dataset.truck;
     document.querySelectorAll('#ptTrucks .pt-chip').forEach(function(b) { b.classList.toggle('selected', b.dataset.truck === ptTruck); });
@@ -2479,93 +2588,106 @@
     document.getElementById('ptOk').classList.toggle('selected', r === 'ok');
     document.getElementById('ptBad').classList.toggle('selected', r === 'defects');
     document.getElementById('ptNotesReq').style.display = r === 'defects' ? 'inline' : 'none';
-    document.getElementById('ptNotes').placeholder = r === 'defects' ? 'Describe the defect' : 'Leave blank if no defects';
+    document.getElementById('ptNotes').placeholder = r === 'defects' ? 'Describe the defects' : 'Leave blank if no defects';
+    if (r === 'ok') document.querySelectorAll('#ptItems .pt-item.on').forEach(function(el) { el.classList.remove('on'); el.setAttribute('aria-checked', 'false'); });
   }
-  function ptNow(id) { document.getElementById(id).value = ptNowTime(); }
-  function ptInitSig() {
-    var c = document.getElementById('ptSig'), r = c.getBoundingClientRect();
-    if (!r.width) return;
-    c.width = Math.round(r.width * 2); c.height = Math.round(r.height * 2);
-    var ctx = c.getContext('2d');
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height);
-    ctx.lineWidth = 3.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#14213d';
-    ptSigDrawn = false; document.getElementById('ptSigHint').textContent = 'Driver signs above with a finger';
-  }
-  function ptClearSig() { ptInitSig(); }
-  (function() {
-    var c = document.getElementById('ptSig'), drawing = false, last = null;
-    function pos(e) { var r = c.getBoundingClientRect(); return { x: (e.clientX - r.left) * (c.width / r.width), y: (e.clientY - r.top) * (c.height / r.height) }; }
-    c.addEventListener('pointerdown', function(e) {
-      e.preventDefault(); drawing = true; last = pos(e);
-      try { c.setPointerCapture(e.pointerId); } catch (x) {}
-      var ctx = c.getContext('2d'); ctx.beginPath(); ctx.arc(last.x, last.y, 1.5, 0, 6.3); ctx.fill();
-    });
-    c.addEventListener('pointermove', function(e) {
-      if (!drawing) return; e.preventDefault();
-      var p = pos(e), ctx = c.getContext('2d');
-      ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke();
-      last = p; ptSigDrawn = true; document.getElementById('ptSigHint').textContent = 'Signed';
-    });
-    function end() { drawing = false; }
-    c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
-  })();
-  var ptDirty = false;
   function ptReset() {
     hideBanner('ptError');
     document.getElementById('ptDate').value = localDate();
     ptTruck = ''; ptResult = '';
     document.querySelectorAll('#ptTrucks .pt-chip').forEach(function(b) { b.classList.remove('selected'); });
     var el = document.querySelector('#ptTrucks .pt-chip[data-truck="' + selectedTruck + '"]'); if (el) ptPickTruck(el);
+    document.getElementById('ptOdo').value = ''; document.getElementById('ptHours').value = '';
     document.getElementById('ptStart').value = ptNowTime();
-    document.getElementById('ptDepart').value = '';
     ptPickResult(''); document.getElementById('ptNotes').value = '';
-    ptInitSig(); ptDirty = false;
+    padInit('ptSig'); ptDirty = false;
   }
   function ptPrepare() {
     updatePtBanner();
-    if (!ptDirty) ptReset(); else if (!ptSigDrawn) ptInitSig();
+    if (ptPostId) { padInit('ptpSig'); return; }
+    if (!ptDirty) ptReset(); else if (!pads.ptSig) padInit('ptSig');
   }
   document.getElementById('panel-pretrip').addEventListener('input', function() { ptDirty = true; });
-  document.getElementById('panel-pretrip').addEventListener('click', function(e) { if (e.target.closest('.pt-chip') || e.target.closest('.pt-time button')) ptDirty = true; });
-  document.getElementById('ptSig').addEventListener('pointerdown', function() { ptDirty = true; });
-  function ptSigData() {
-    var c = document.getElementById('ptSig'), t = document.createElement('canvas');
-    t.width = 400; t.height = Math.round(400 * c.height / c.width);
-    var x = t.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, t.width, t.height); x.drawImage(c, 0, 0, t.width, t.height);
-    return t.toDataURL('image/png');
-  }
+  document.getElementById('panel-pretrip').addEventListener('click', function(e) { if (e.target.closest('#ptPreForm .pt-chip') || e.target.closest('#ptPreForm .pt-time button')) ptDirty = true; });
   function ptSubmit() {
     hideBanner('ptError');
-    var date = document.getElementById('ptDate').value, st = document.getElementById('ptStart').value, dp = document.getElementById('ptDepart').value, notes = document.getElementById('ptNotes').value.trim();
+    var date = document.getElementById('ptDate').value, st = document.getElementById('ptStart').value, notes = document.getElementById('ptNotes').value.trim();
+    var odo = document.getElementById('ptOdo').value, hrs = document.getElementById('ptHours').value, items = ptCheckedItems();
     var err = '';
     if (!date) err = 'Please pick the date.';
     else if (!ptTruck) err = 'Please choose the truck.';
-    else if (!st || !dp) err = 'Please enter both the start time and the departure time.';
-    else if (toMins(dp) < toMins(st)) err = 'The departure time is before the start time.';
+    else if (odo === '' || +odo < 0) err = 'Please enter the odometer reading in km.';
+    else if (hrs === '' || +hrs < 0) err = 'Please enter the engine hours.';
+    else if (!st) err = 'Please enter the pre trip time.';
     else if (!ptResult) err = 'Please choose No defects or Defects found.';
-    else if (ptResult === 'defects' && !notes) err = 'Please describe the defects.';
-    else if (!ptSigDrawn) err = 'Please sign before saving.';
+    else if (ptResult === 'defects' && !items.length) err = 'Please tap the item(s) with a defect.';
+    else if (ptResult === 'defects' && !notes) err = 'Please describe the defects in Remarks.';
+    else if (!pads.ptSig) err = 'Please sign before saving.';
     if (err) { showBanner('ptError', err); window.scrollTo(0, 0); return; }
-    pretrips.push({ clientId: uuid(), driverId: session.user_id, driverName: (profile && profile.full_name) || '', date: date, truck: ptTruck, start: st, depart: dp, result: ptResult, notes: notes, sig: ptSigData(), synced: false });
+    pretrips.push({ clientId: uuid(), driverId: session.user_id, driverName: (profile && profile.full_name) || '', date: date, truck: ptTruck, odometer: Math.round(+odo), hours: +(+hrs).toFixed(1), start: st, items: ptResult === 'defects' ? items : [], result: ptResult, notes: notes, sig: padData('ptSig'), post: null, synced: false });
     ptPersist();
     try { localStorage.setItem('apexTruck', ptTruck); } catch (x) {}
-    ptReset(); updatePtBanner(); showBanner('ptSuccess', 'Pre trip saved.', 4000); window.scrollTo(0, 0);
+    ptReset(); updatePtBanner(); showBanner('ptSuccess', 'Pre trip saved. Do the post trip at the end of the day.', 5000); window.scrollTo(0, 0);
     ptSync();
   }
-  function ptFmtRow(r) { return { date: r.trip_date, driver: r.driver_name, truck: truckLabel(r.truck), start: (r.start_time || '').slice(0, 5), depart: (r.depart_time || '').slice(0, 5) }; }
+
+  // post trip
+  function ptpPick(r) {
+    ptpResult = r;
+    document.getElementById('ptpOk').classList.toggle('selected', r === 'ok');
+    document.getElementById('ptpBad').classList.toggle('selected', r === 'defects');
+    document.getElementById('ptpNotesReq').style.display = r === 'defects' ? 'inline' : 'none';
+    document.getElementById('ptpNotes').placeholder = r === 'defects' ? 'Describe the defects' : 'Leave blank if no defects';
+  }
+  function ptOpenPost(id) {
+    var rec = pretrips.filter(function(r) { return r.clientId === id; })[0];
+    if (!rec) return;
+    ptPostId = id; hideBanner('ptError');
+    document.getElementById('ptPostTitle').textContent = truckLabel(rec.truck) + ', pre trip done at ' + fmtTime(rec.start) + '.';
+    document.getElementById('ptpTime').value = ptNowTime();
+    ptpPick(''); document.getElementById('ptpNotes').value = '';
+    document.getElementById('ptPreForm').style.display = 'none';
+    document.getElementById('ptPostBox').style.display = 'block';
+    padInit('ptpSig'); window.scrollTo(0, 0);
+  }
+  function ptClosePost() {
+    ptPostId = '';
+    document.getElementById('ptPostBox').style.display = 'none';
+    document.getElementById('ptPreForm').style.display = 'block';
+    ptPrepare(); window.scrollTo(0, 0);
+  }
+  function ptPostSubmit() {
+    hideBanner('ptError');
+    var rec = pretrips.filter(function(r) { return r.clientId === ptPostId; })[0];
+    if (!rec) { ptClosePost(); return; }
+    var tm = document.getElementById('ptpTime').value, notes = document.getElementById('ptpNotes').value.trim(), err = '';
+    if (!tm) err = 'Please enter the post trip time.';
+    else if (toMins(tm) < toMins(rec.start)) err = 'The post trip time is before the pre trip time.';
+    else if (!ptpResult) err = 'Please choose No defects or Defects found.';
+    else if (ptpResult === 'defects' && !notes) err = 'Please describe the defects in Remarks.';
+    else if (!pads.ptpSig) err = 'Please sign before saving.';
+    if (err) { showBanner('ptError', err); window.scrollTo(0, 0); return; }
+    rec.post = { time: tm, result: ptpResult, notes: notes, sig: padData('ptpSig') };
+    rec.synced = false; ptPersist();
+    ptClosePost(); updatePtBanner(); showBanner('ptSuccess', 'Post trip saved.', 4000);
+    ptSync();
+  }
+
+  // admin
   async function ptLoadRecent() {
     if (!isAdmin()) return;
     var box = document.getElementById('ptRecent');
     if (!navigator.onLine) { box.textContent = 'You need signal to load this.'; return; }
     try {
       var d = new Date(Date.now() - 13 * 86400000), from = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
-      var res = await sb('/rest/v1/pretrips?select=trip_date,driver_name,truck,start_time,depart_time,result&trip_date=gte.' + from + '&order=trip_date.desc,start_time.desc&limit=100');
+      var res = await sb('/rest/v1/pretrips?select=trip_date,driver_name,truck,start_time,result,defect_items,post_time,post_result&trip_date=gte.' + from + '&order=trip_date.desc,start_time.desc&limit=100');
       var rows = await res.json().catch(function() { return null; });
       if (!res.ok || !Array.isArray(rows)) { box.textContent = 'Could not load.'; return; }
       if (!rows.length) { box.textContent = 'No pre trips entered yet.'; return; }
       box.innerHTML = rows.map(function(r) {
-        var f = ptFmtRow(r);
-        return '<div class="pt-row"><span>' + escHtml(f.date.slice(5)) + ' &middot; ' + escHtml(f.driver || '') + ' &middot; ' + escHtml(f.truck) + '<br>' + escHtml(fmtTime(f.start)) + ' to ' + escHtml(fmtTime(f.depart)) + '</span><span class="' + (r.result === 'defects' ? 'bad' : 'ok') + '">' + (r.result === 'defects' ? 'Defects' : 'No defects') + '</span></div>';
+        var bad = r.result === 'defects' || r.post_result === 'defects';
+        var times = 'Pre ' + escHtml(fmtTime((r.start_time || '').slice(0, 5))) + ' &middot; ' + (r.post_time ? 'Post ' + escHtml(fmtTime(r.post_time.slice(0, 5))) : '<span style="color:#9a6a00;">no post trip</span>');
+        return '<div class="pt-row"><span>' + escHtml(r.trip_date.slice(5)) + ' &middot; ' + escHtml(r.driver_name || '') + ' &middot; ' + escHtml(truckLabel(r.truck)) + '<br>' + times + '</span><span class="' + (bad ? 'bad' : 'ok') + '">' + (bad ? 'Defects' : 'No defects') + '</span></div>';
       }).join('');
     } catch (e) { box.textContent = 'Could not load.'; }
   }
@@ -2578,15 +2700,17 @@
     try {
       var all = [], off = 0;
       for (;;) {
-        var res = await sb('/rest/v1/pretrips?select=trip_date,driver_name,truck,start_time,depart_time,result,notes,signature,created_at&trip_date=gte.' + from + '&trip_date=lte.' + to + '&order=trip_date.asc,start_time.asc&limit=1000&offset=' + off);
+        var res = await sb('/rest/v1/pretrips?select=trip_date,driver_name,truck,odometer_km,engine_hours,start_time,result,defect_items,notes,signature,post_time,post_result,post_notes,post_signature,created_at&trip_date=gte.' + from + '&trip_date=lte.' + to + '&order=trip_date.asc,start_time.asc&limit=1000&offset=' + off);
         var page = await res.json().catch(function() { return null; });
         if (!res.ok || !Array.isArray(page)) throw httpErr(res, page);
         all = all.concat(page); if (page.length < 1000) break; off += 1000;
       }
-      var lines = [['Date', 'Driver', 'Truck', 'Start time', 'Departure time', 'Minutes', 'Result', 'Defects', 'Signed', 'Saved at'].join(',')];
+      var lines = [['Date', 'Driver', 'Truck', 'Odometer km', 'Engine hours', 'Pre trip time', 'Pre trip result', 'Defect items', 'Pre trip remarks', 'Pre trip signed', 'Post trip time', 'Post trip result', 'Post trip remarks', 'Post trip signed', 'Saved at'].join(',')];
       all.forEach(function(r) {
-        var a = (r.start_time || '').slice(0, 5), b = (r.depart_time || '').slice(0, 5);
-        lines.push([r.trip_date, r.driver_name, truckLabel(r.truck), fmtTime(a), fmtTime(b), toMins(b) - toMins(a), r.result === 'defects' ? 'Defects found' : 'No defects', r.notes, r.signature ? 'Yes' : 'No', r.created_at].map(csvCell).join(','));
+        var a = (r.start_time || '').slice(0, 5), pt = (r.post_time || '').slice(0, 5);
+        lines.push([r.trip_date, r.driver_name, truckLabel(r.truck), r.odometer_km == null ? '' : r.odometer_km, r.engine_hours == null ? '' : r.engine_hours,
+          fmtTime(a), r.result === 'defects' ? 'Defects found' : 'No defects', (r.defect_items || []).join('; '), r.notes, r.signature ? 'Yes' : 'No',
+          pt ? fmtTime(pt) : '', r.post_result ? (r.post_result === 'defects' ? 'Defects found' : 'No defects') : '', r.post_notes || '', r.post_signature ? 'Yes' : (pt ? 'No' : ''), r.created_at].map(csvCell).join(','));
       });
       var blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
       var a2 = document.createElement('a');
