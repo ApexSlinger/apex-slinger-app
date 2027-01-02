@@ -625,6 +625,7 @@
     <div id="ptHistView" style="display:none;">
       <div id="ptHistList"></div>
       <div id="ptHistDetail" style="display:none;"></div>
+      <div id="ptHistEdit" style="display:none;"></div>
     </div>
   </div>
 
@@ -2585,6 +2586,7 @@
       var res = await sb('/rest/v1/pretrips?select=client_id,driver_id,driver_name,trip_date,truck,odometer_km,engine_hours,start_time,result,defect_items,notes,post_time,post_result,post_notes&driver_id=eq.' + session.user_id + '&trip_date=eq.' + t);
       if (!res.ok) return;
       var rows = await res.json();
+      ptReconcile(rows.map(ptFromServer), t);
       rows.forEach(function(r) {
         var post = r.post_time ? { time: r.post_time.slice(0, 5), result: r.post_result, notes: r.post_notes } : null;
         var ex = pretrips.filter(function(x) { return x.clientId === r.client_id; })[0];
@@ -2730,9 +2732,23 @@
       start: (r.start_time || '').slice(0, 5), items: r.defect_items || [], result: r.result, notes: r.notes,
       post: r.post_time ? { time: r.post_time.slice(0, 5), result: r.post_result, notes: r.post_notes } : null, synced: true };
   }
+  function ptReconcile(serverList, fromDate) {
+    var ids = {}; serverList.forEach(function(x) { ids[x.clientId] = x; });
+    var changed = false;
+    pretrips = pretrips.filter(function(l) {
+      if (!l.synced) return true;
+      if (l.date >= fromDate && !ids[l.clientId]) { changed = true; return false; }
+      return true;
+    });
+    pretrips.forEach(function(l) {
+      var sv = ids[l.clientId];
+      if (l.synced && sv) { l.truck = sv.truck; l.date = sv.date; l.odometer = sv.odometer; l.hours = sv.hours; l.start = sv.start; l.items = sv.items; l.result = sv.result; l.notes = sv.notes; l.post = sv.post; changed = true; }
+    });
+    if (changed) { ptPersist(); updatePtBanner(); }
+  }
   async function ptLoadHist() {
     var box = document.getElementById('ptHistList'), det = document.getElementById('ptHistDetail');
-    det.style.display = 'none'; box.style.display = 'block';
+    det.style.display = 'none'; document.getElementById('ptHistEdit').style.display = 'none'; box.style.display = 'block';
     if (!ptHist.length) box.innerHTML = '<p class="hint">Loading...</p>';
     var list = [], note = '';
     if (navigator.onLine) {
@@ -2740,7 +2756,7 @@
         var d = new Date(Date.now() - 29 * 86400000), from = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
         var res = await sb('/rest/v1/pretrips?select=client_id,driver_id,driver_name,trip_date,truck,odometer_km,engine_hours,start_time,result,defect_items,notes,post_time,post_result,post_notes&trip_date=gte.' + from + '&order=trip_date.desc,start_time.desc&limit=300');
         var rows = await res.json().catch(function() { return null; });
-        if (res.ok && Array.isArray(rows)) list = rows.map(ptFromServer); else note = 'Could not load the latest. Showing what is on this phone.';
+        if (res.ok && Array.isArray(rows)) { list = rows.map(ptFromServer); ptReconcile(list, from); } else note = 'Could not load the latest. Showing what is on this phone.';
       } catch (e) { note = 'Could not load the latest. Showing what is on this phone.'; }
     } else note = 'No signal. Showing what is on this phone.';
     pretrips.forEach(function(l) {
@@ -2785,7 +2801,8 @@
     }
     if (!r.synced) h += '<p class="hint">Not uploaded yet. It will upload when there is signal.</p>';
     h += '</div>';
-    box.style.display = 'none'; det.innerHTML = h; det.style.display = 'block'; window.scrollTo(0, 0);
+    if (isAdmin() && r.synced) h += '<div style="display:flex;gap:10px;margin-top:12px;"><button type="button" class="btn-secondary" style="flex:1;" onclick="ptEditOpen(\'' + escHtml(r.clientId) + '\')"><span>Edit</span></button><button type="button" class="btn-secondary" style="flex:1;color:#C0392B;border-color:#C0392B;" onclick="ptDelete(\'' + escHtml(r.clientId) + '\')"><span>Delete</span></button></div>';
+    box.style.display = 'none'; document.getElementById('ptHistEdit').style.display = 'none'; det.innerHTML = h; det.style.display = 'block'; window.scrollTo(0, 0);
     function setSig(elId, data) { var el = document.getElementById(elId); if (el && data) { el.src = data; el.style.display = 'block'; } }
     if (r.sig) setSig('ptSigA', r.sig);
     if (r.post && r.post.sig) setSig('ptSigB', r.post.sig);
@@ -2796,6 +2813,70 @@
         if (res.ok && rows && rows[0] && ptDetailId === id) { setSig('ptSigA', rows[0].signature); setSig('ptSigB', rows[0].post_signature); }
       } catch (e) {}
     }
+  }
+
+  // admin: delete and edit
+  async function ptDelete(id) {
+    var r = ptHist.filter(function(x) { return x.clientId === id; })[0];
+    if (!r || !isAdmin()) return;
+    if (!confirm('Delete this pre trip (' + truckLabel(r.truck) + ', ' + ptDateLabel(r.date) + ', ' + (r.driverName || '') + ')? This cannot be undone.')) return;
+    try {
+      var res = await sb('/rest/v1/pretrips?client_id=eq.' + encodeURIComponent(id), { method: 'DELETE', headers: { 'Prefer': 'return=representation' } });
+      var rows = await res.json().catch(function() { return null; });
+      if (!res.ok) { alert('Could not delete: ' + ((rows && rows.message) || ('error ' + res.status))); return; }
+      if (!rows || !rows.length) { alert('Delete was not allowed. Check that the pre trip SQL was run.'); return; }
+      pretrips = pretrips.filter(function(x) { return x.clientId !== id; }); ptPersist();
+      ptDetailId = ''; updatePtBanner(); await ptLoadHist();
+    } catch (e) { alert('Could not delete. Check your signal and try again.'); }
+  }
+  function ptEditOpen(id) {
+    var r = ptHist.filter(function(x) { return x.clientId === id; })[0];
+    if (!r || !isAdmin()) return;
+    var trucks = [['1', 'Truck 1'], ['2', 'Truck 2'], ['3', 'Truck 3'], ['4', 'Truck 4'], ['Dump', 'Dump Truck'], ['Other', 'Other Truck']];
+    var h = '<button type="button" class="pt-back" onclick="ptShowDetail(\'' + escHtml(id) + '\')">&lsaquo; Cancel</button><div class="pt-detail">';
+    h += '<h4>Edit pre trip &middot; ' + escHtml(r.driverName || '') + '</h4>';
+    h += '<div class="field-group"><label class="field-label">Date</label><input type="date" id="peDate" value="' + escHtml(r.date) + '"></div>';
+    h += '<div class="field-group"><label class="field-label">Truck</label><select id="peTruck">' + trucks.map(function(t) { return '<option value="' + t[0] + '"' + (t[0] === r.truck ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select></div>';
+    h += '<div class="two-col"><div class="field-group"><label class="field-label">Odometer (km)</label><input type="number" inputmode="numeric" id="peOdo" value="' + (r.odometer == null ? '' : r.odometer) + '"></div>';
+    h += '<div class="field-group"><label class="field-label">Engine hours</label><input type="number" inputmode="decimal" step="0.1" id="peHours" value="' + (r.hours == null ? '' : r.hours) + '"></div></div>';
+    h += '<div class="field-group"><label class="field-label">Pre trip time</label><input type="time" id="peStart" value="' + escHtml(r.start || '') + '"></div>';
+    h += '<div class="field-group"><label class="field-label">Pre trip result</label><select id="peResult"><option value="ok"' + (r.result !== 'defects' ? ' selected' : '') + '>No defects</option><option value="defects"' + (r.result === 'defects' ? ' selected' : '') + '>Defects found</option></select></div>';
+    h += '<div class="field-group"><label class="field-label">Defect items</label><div class="pt-items" id="peItems">' + PT_ITEMS.map(function(n, i) { return '<div class="pt-item' + ((r.items || []).indexOf(n) >= 0 ? ' on' : '') + '" data-i="' + i + '">' + escHtml(n) + '</div>'; }).join('') + '</div></div>';
+    h += '<div class="field-group"><label class="field-label">Pre trip remarks</label><textarea id="peNotes" rows="2">' + escHtml(r.notes || '') + '</textarea></div>';
+    h += '<h4>Post trip <span class="pt-sub" style="text-transform:none;letter-spacing:0;">(leave the time empty for none)</span></h4>';
+    h += '<div class="field-group"><label class="field-label">Post trip time</label><input type="time" id="pePostTime" value="' + escHtml(r.post ? r.post.time : '') + '"></div>';
+    h += '<div class="field-group"><label class="field-label">Post trip result</label><select id="pePostResult"><option value="ok"' + (!r.post || r.post.result !== 'defects' ? ' selected' : '') + '>No defects</option><option value="defects"' + (r.post && r.post.result === 'defects' ? ' selected' : '') + '>Defects found</option></select></div>';
+    h += '<div class="field-group"><label class="field-label">Post trip remarks</label><textarea id="pePostNotes" rows="2">' + escHtml(r.post ? (r.post.notes || '') : '') + '</textarea></div>';
+    h += '<p class="hint">Signatures can\'t be edited.</p>';
+    h += '<button class="btn-primary" onclick="ptEditSave(\'' + escHtml(id) + '\')" id="peSaveBtn"><span>Save changes</span></button><p class="hint" id="peErr" style="color:#C0392B;"></p></div>';
+    var ed = document.getElementById('ptHistEdit');
+    ed.innerHTML = h; ed.style.display = 'block';
+    document.getElementById('ptHistDetail').style.display = 'none'; document.getElementById('ptHistList').style.display = 'none';
+    document.getElementById('peItems').addEventListener('click', function(e) { var el = e.target.closest('.pt-item'); if (el) el.classList.toggle('on'); });
+    window.scrollTo(0, 0);
+  }
+  async function ptEditSave(id) {
+    var err = document.getElementById('peErr'); err.textContent = '';
+    var v = function(i) { return document.getElementById(i).value; };
+    var items = Array.prototype.map.call(document.querySelectorAll('#peItems .pt-item.on'), function(el) { return PT_ITEMS[+el.dataset.i]; });
+    var date = v('peDate'), start = v('peStart'), res = v('peResult'), notes = v('peNotes').trim(), pt = v('pePostTime'), pres = v('pePostResult'), pnotes = v('pePostNotes').trim();
+    if (!date || !start) { err.textContent = 'Date and pre trip time are required.'; return; }
+    if (res === 'defects' && !notes && !items.length) { err.textContent = 'Defects found needs at least one item or a remark.'; return; }
+    if (pt && toMins(pt) < toMins(start)) { err.textContent = 'The post trip time is before the pre trip time.'; return; }
+    var body = { trip_date: date, truck: v('peTruck'), odometer_km: v('peOdo') === '' ? null : Math.round(+v('peOdo')), engine_hours: v('peHours') === '' ? null : +(+v('peHours')).toFixed(1),
+      start_time: start, result: res, defect_items: res === 'defects' ? items : [], notes: notes,
+      post_time: pt || null, post_result: pt ? pres : null, post_notes: pt ? pnotes : null };
+    if (!pt) body.post_signature = null;
+    var btn = document.getElementById('peSaveBtn'); btn.disabled = true;
+    try {
+      var r = await sb('/rest/v1/pretrips?client_id=eq.' + encodeURIComponent(id), { method: 'PATCH', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=representation' }, body: JSON.stringify(body) });
+      var rows = await r.json().catch(function() { return null; });
+      if (!r.ok) { err.textContent = 'Could not save: ' + ((rows && rows.message) || ('error ' + r.status)); return; }
+      if (!rows || !rows.length) { err.textContent = 'Save was not allowed.'; return; }
+      pretrips = pretrips.filter(function(x) { return x.clientId !== id; }); ptPersist();
+      await ptLoadHist(); ptShowDetail(id);
+    } catch (e) { err.textContent = 'Could not save. Check your signal and try again.'; }
+    finally { btn.disabled = false; }
   }
 
   // admin
